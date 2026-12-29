@@ -1,0 +1,49 @@
+# Chai ASMR
+
+**[▶ Play it in your browser](https://vipinsoni38.github.io/chai-asmr/)**
+
+[![Milk pours into a brass pan of simmering chai on a kitchen counter by a rainy window](screenshot.png)](https://vipinsoni38.github.io/chai-asmr/)
+
+A slow, relaxing chai making game. Make one cup by touching the things on the counter, while it rains outside. There is no timer and no way to lose. Made for phones, and best with headphones.
+
+## How to play
+
+Do these in any order you like.
+
+| Do this | To |
+|---|---|
+| Hold the jug, milk or tea tin | Pour it into the pan |
+| Tap the stove knob | Light the flame, or turn it off |
+| Tap the mortar | Pound the ginger and elaichi |
+| Carry the mortar to the pan | Tip them in |
+| Tap a spice, or drag it over | Add a pinch |
+| Pick up the sugar spoon | Add a spoonful |
+| Circle a finger in the pan | Stir |
+| Lift the pan when the foam climbs | Let the boil settle |
+| Touch the glass, then hold and slide up | Strain the chai |
+
+On a keyboard, press Tab to move between things and hold Space to use them.
+
+## What makes a good cup
+
+The finished cup gets a score out of 100:
+
+- **Ingredients, 40:** water, tea, milk and sugar.
+- **Boils, 20:** three is just right.
+- **Colour, 20:** a warm caramel. The gold line on the little glass shows how much to pour.
+- **Fragrance, 20:** crushed ginger and elaichi, plus a couple of other spices.
+
+## Run it on your computer
+
+Open `index.html` in a browser. There is nothing to install or build.
+
+## How it is made
+
+Plain HTML, CSS and JavaScript. There are no image or sound files in the game: the kitchen is drawn on a canvas, and every sound is made live with Web Audio.
+
+- `audio.js`: the sounds
+- `draw.js`: the kitchen and everything in it
+- `score.js`: the right amounts, and how the cup is judged
+- `game.js`: picking things up, the simulation, the camera and input
+
+After changing a script or the stylesheet, raise its `?v=` number in `index.html` so browsers fetch the new one.
