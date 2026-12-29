@@ -16,14 +16,14 @@ Touch a thing once and it does the rest. Go in any order; if something is still 
 | The stove knob | Lights the flame, or turns it off |
 | The mortar | Crushes the ginger and elaichi and tips them in |
 | A masala | Tosses in a pinch |
-| The tea tin | Shakes in a spoon |
+| The tea tin | Shakes in a spoon, then the gas comes on |
 | The sugar | Adds a spoonful |
 | The pan | Stirs, then boils three times |
 | The pan again | Strains the chai into the glass |
 
 Touch the jug, milk or tea again for a little more, or while it is pouring to stop early.
 
-The small counter in the corner opens a checklist of what your chai has so far.
+A faint green edge shows what could come next, but any order works. The small counter in the corner opens a checklist of what your chai has so far.
 
 On a keyboard, press Tab to move between things and Space to use them.
 

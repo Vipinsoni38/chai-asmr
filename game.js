@@ -8,7 +8,7 @@ mq.addEventListener?.('change', () => calm = mq.matches);
 const fresh = () => ({ mode: 'kitchen', water: 0, milk: 0, tea: 0, leaves: 0, infuse: 0, marble: 0, sugar: 0, spices: [], floats: [], pounds: 0, bits: 1,
   lit: false, temp: 0, foam: 0, peaked: false, rises: 0, brew: 0, turns: 0, poured: 0, glass: 0, froth: 0, biscuits: 4 });
 let S = { ...fresh(), mode: 'home' };
-const fx = { spin: 0, swirl: 0, rings: [], bubbles: [], falls: [], steam: [], splash: [], taps: [], hit: 0, live: 0, lift: 0, flame: 0, knob: 0, igniting: 0, stirA: 0, clinkA: 0, high: .35, sip: 0, dunk: 0, serve: 0, hush: 0, focus: 0, up: 0, spoon: 0, badge: 0, badgeOf: 'water', name: null };
+const fx = { next: null, nextA: 0, spin: 0, swirl: 0, rings: [], bubbles: [], falls: [], steam: [], splash: [], taps: [], hit: 0, live: 0, lift: 0, flame: 0, knob: 0, igniting: 0, stirA: 0, clinkA: 0, high: .35, sip: 0, dunk: 0, serve: 0, hush: 0, focus: 0, up: 0, spoon: 0, badge: 0, badgeOf: 'water', name: null };
 const pan = { lx: -RX, ly: STOVE_Y + RIM, a: 0 };
 const cam = { x: 0, y: 0, s: 0, pad: 0 };
 let W = 1, H = 1, D = 1, wide = false, held = null, heldFor = 0, after = 0, goal = 0, boils = 0, idle = 3, served = 0, busy = 0, queue = [];
@@ -101,6 +101,7 @@ function use(k) {
 function letGo() {
   const k = held; held = null; if (!k) return;
   if (items[k]) { items[k].landing = true; items[k].done = items[k].carry = false; } else if (k === 'stir' && S.turns > .5) Sound.taps();
+  if (k === 'tea' && S.tea > .05 && S.water > .08 && S.rises < 3 && !S.lit && !fx.igniting) turnKnob(); // tea is in: the gas comes on by itself
 }
 function work(dt) { // carry on with whatever was touched, and stop when it is done
   const m = items.mortar; let done = false;
@@ -137,17 +138,29 @@ function sip() { if (busy > T) return; busy = T + 1.7; fx.sip = 1.7; Sound.sip()
 function dunk() { if (busy > T || S.biscuits < 1 || S.glass < .06) return; busy = T + 2.9; fx.dunk = 2.9; S.biscuits--; Sound.touch('counter'); }
 
 /* ---------- words: few, late and quiet ---------- */
+// What comes naturally next, in the order of the checklist. The gas comes on by itself after the tea.
 function suggest() {
-  const m = items.mortar, at = k => [items[k].hx, items[k].hy - items[k].h * items[k].hk / 2];
-  if (S.water < .3) return ['Touch the jug', ...at('water')];
-  if (!S.lit && !fx.igniting && S.rises < 3) return ['Touch the knob', 0, 32];
-  if (!S.spices.includes('crush')) return ['Touch the mortar to crush the ginger', m.hx, m.hy - 40];
-  if (S.spices.length < 2) return ['Touch a masala or two', ...place.dabba];
-  if (!S.tea) return ['Touch the tea tin', ...at('tea')];
-  if (!S.milk) return ['Touch the milk', ...at('milk')];
-  if (!S.sugar) return ['Touch the sugar for a spoon', items.sugar.hx, items.sugar.hy - 40];
-  if (S.rises < 3) return ['Touch the pan to stir and boil', 0, -190];
-  return ['Touch the pan to pour your chai', 0, -190];
+  if (S.water < .3) return ['Touch the jug', 'water'];
+  if (!S.spices.includes('crush')) return ['Touch the mortar to crush the ginger', 'mortar'];
+  if (S.spices.length < 2) return ['Touch a masala or two', 'dabba'];
+  if (S.tea <= .05) return ['Touch the tea tin', 'tea'];
+  if (S.milk <= .05) return ['Touch the milk', 'milk'];
+  if (!S.sugar) return ['Touch the sugar for a spoon', 'sugar'];
+  return [S.rises < 3 ? 'Touch the pan to stir and boil' : 'Touch the pan to pour your chai', 'pan'];
+}
+// Its edge turns a faint green while nothing else is going on.
+function markNext(dt) {
+  const free = S.mode === 'kitchen' && !held && !queue.length && !boils && S.foam < .08, k = free ? suggest()[1] : null;
+  if (k && k === fx.next) fx.nextA = Math.min(1, fx.nextA + dt * 1.2); else if ((fx.nextA -= dt * 3) <= 0) { fx.nextA = 0; fx.next = k; }
+}
+function drawNext() {
+  const k = fx.next, it = items[k]; if (!k || fx.nextA <= 0 || S.mode !== 'kitchen') return;
+  c.save(); c.globalAlpha = fx.nextA * (calm ? .75 : .72 + .18 * Math.sin(T * 1.5));
+  if (k === 'pan') { c.globalAlpha *= .65; c.translate(pan.lx, pan.ly); c.rotate(pan.a); c.translate(RX, -RIM); outline(k, -150, -200, 465, 215, () => drawPan(fresh(), fx)); }
+  else if (k === 'dabba') { c.translate(...place.dabba); outline(k, -90, -62, 190, 145, () => drawDabba(0, 0)); }
+  else if (k === 'sugar') { c.translate(it.hx, it.hy); outline(k, -52, -108, 110, 128, () => drawSugarBowl(0, 0, true)); }
+  else { c.translate(it.p.x, it.p.y); c.scale(it.p.k, it.p.k); if (k === 'mortar') outline(k, -118, -265, 255, 345, () => drawMortar(0, 0, false, 1, false)); else outline(k, -40, -30, 190, it.h + 50, () => props[k](0, 0, 0)); }
+  c.restore();
 }
 function words() {
   if (S.mode === 'home') return '';
@@ -175,6 +188,7 @@ function writeList() {
 }
 let said = '', carded = '';
 function write() {
+  Sound.rested(S.mode === 'sip');
   const w = words(), el = $('whisper'); if (w !== said) { said = w; if (w) el.textContent = w; el.classList.toggle('on', !!w); }
   $('home').classList.toggle('off', S.mode !== 'home'); $('again').hidden = S.mode === 'home'; $('maker').hidden = S.mode !== 'home';
   document.body.classList.toggle('hush', !!held); writeList();
@@ -219,7 +233,7 @@ function moveItem(k, dt) { // carry it, tilt it over the pan, set it back down
 const landX = k => clamp(items[k].p.x - 34, -95, 95);
 
 function update(dt) {
-  heldFor += dt; work(dt); idle = held || boils ? 0 : idle + dt; fx.focus = Math.max(0, fx.focus - dt);
+  heldFor += dt; work(dt); markNext(dt); idle = held || boils ? 0 : idle + dt; fx.focus = Math.max(0, fx.focus - dt);
   const kitchen = S.mode === 'kitchen', on = {}; for (const k in items) on[k] = moveItem(k, dt);
   const adding = held && held !== 'pan' && held !== 'stir' && held !== 'pour';
 
@@ -335,8 +349,7 @@ function render(dt) {
   const s = cam.s, k = D * s; c.setTransform(k, 0, 0, k, D * (W / 2 - cam.x * s), D * (H - cam.pad - cam.y * s));
   drawRoom(cam.x - W / 2 / s, cam.x + W / 2 / s, cam.y - (H - cam.pad) / s); drawStove(fx.flame, fx.knob);
 
-  // A slow breath of light on whatever comes naturally next
-  if (S.mode === 'kitchen' && idle > 5 && S.foam < .08) { const [, x, y] = suggest(); glow(x, y, 120, [255, 246, 214], .55 * clamp((idle - 5) / 2) * (calm ? .7 : .6 + .4 * Math.sin(T * 1.6))); }
+  drawNext();
 
   const serve = S.mode === 'serve', sip = S.mode === 'sip', pouring = serve && held === 'pour' && pan.a < -.72 && S.glass < share(S), far = wide ? 1 : fx.serve;
   if (!wide && fx.serve < .98) { const [x, y, m] = place.tray; c.save(); c.globalAlpha = 1 - fx.serve; c.translate(x, y); c.scale(m, m); c.translate(-GX, 0); drawTray(S.biscuits); drawGlass(S, 0); c.restore(); }

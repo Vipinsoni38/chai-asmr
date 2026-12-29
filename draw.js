@@ -1,6 +1,7 @@
 // Drawing only. World units: y=0 is the middle of the counter, up is negative,
 // the stove sits at x=0 and the tea tray at GX.
-const cv = document.getElementById('scene'), c = cv.getContext('2d');
+const cv = document.getElementById('scene');
+let c = cv.getContext('2d'); // only outline() swaps it, for a moment
 const GX = 440, RX = 138, RY = 50, RIM = -138, STOVE_Y = -52;
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -22,6 +23,20 @@ function grad(x0, y0, x1, y1, ...stops) {
 function glow(x, y, r, col, a) {
   const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgb(col, a)); g.addColorStop(1, rgb(col, 0));
   c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+}
+// A soft green edge around whatever `draw` paints, made once and kept. The middle is left clear.
+const outlines = {}, NEXT = [146, 222, 100];
+function outline(id, x, y, w, h, draw) { // x, y, w, h: a box around the thing, in the units it is drawn in
+  const m = 14, q = 2, sheet = () => { const o = document.createElement('canvas'); o.width = (w + m * 2) * q; o.height = (h + m * 2) * q; return o; };
+  if (!outlines[id]) {
+    const was = c, solid = sheet(), edge = sheet(), e = edge.getContext('2d');
+    c = solid.getContext('2d'); c.scale(q, q); c.translate(m - x, m - y); draw();
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = rgb(NEXT); c.fillRect(0, 0, solid.width, solid.height); c = was;
+    for (const [r, a] of [[11, .035], [7, .07], [3.5, .5]]) { e.globalAlpha = a; for (let i = 0; i < 20; i++) e.drawImage(solid, Math.cos(i / 20 * TAU) * r * q, Math.sin(i / 20 * TAU) * r * q); }
+    e.globalAlpha = 1; e.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 3; i++) e.drawImage(solid, 0, 0);
+    outlines[id] = edge;
+  }
+  c.drawImage(outlines[id], x - m, y - m, w + m * 2, h + m * 2);
 }
 const brass = (x0, x1) => grad(x0, 0, x1, 0, [0, '#9c5a1c'], [.16, '#f3c464'], [.3, '#ffe7a6'], [.42, '#e2a440'], [.75, '#b06b22'], [1, '#6f3a12']);
 const steel = (x0, x1) => grad(x0, 0, x1, 0, [0, '#8d9a9c'], [.25, '#f3f6f2'], [.5, '#b9c4c4'], [.8, '#7d8a8d'], [1, '#56656a']);

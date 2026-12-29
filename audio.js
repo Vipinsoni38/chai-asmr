@@ -124,15 +124,21 @@ const Sound = (() => {
   const ready = Offline ? record().catch(e => console.warn('Sound could not be prepared', e)) : Promise.resolve();
 
   /* ---------- playing back ---------- */
+  // Phones play softer, with the bright edge taken off: small speakers and earphones make it sharp.
+  const PHONE = matchMedia('(pointer: coarse)').matches, MASTER = PHONE ? .44 : .62;
+  // With the finished cup the tanpura comes forward and the rain steps back.
+  const REST = { music: 3, rain: .7 }; let resting = false;
+  const mixed = k => vol[k] * (resting && REST[k] || 1);
   let ac, out; const bus = {}, decks = {}, want = {}; let voices = 0;
   function start() {
     if (ac) { if (ac.state !== 'running') ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC || !Offline) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     ac = new AC({ latencyHint: .04 }); ac.resume();
-    out = ac.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(.62, ac.currentTime, .8);
-    const guard = ac.createDynamicsCompressor(); guard.threshold.value = -14; guard.ratio.value = 6; out.connect(guard).connect(ac.destination);
-    for (const k in vol) { bus[k] = ac.createGain(); bus[k].gain.value = vol[k]; bus[k].connect(out); }
+    out = ac.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(MASTER, ac.currentTime, .8);
+    const guard = ac.createDynamicsCompressor(); guard.threshold.value = -14; guard.ratio.value = 6; guard.connect(ac.destination);
+    if (PHONE) { const soft = ac.createBiquadFilter(); soft.type = 'highshelf'; soft.frequency.value = 4500; soft.gain.value = -4; out.connect(soft).connect(guard); } else out.connect(guard);
+    for (const k in vol) { bus[k] = ac.createGain(); bus[k].gain.value = mixed(k); bus[k].connect(out); }
     want.rain = [1]; want.music = [1]; onTape = roll; for (const k in tapes) roll(k);
     setInterval(() => { if (thunder && ac.state === 'running' && Math.random() < .013) { const n = ac.createBufferSource(); n.buffer = thunder; n.connect(bus.rain); n.start(); } }, 1000);
   }
@@ -157,7 +163,8 @@ const Sound = (() => {
 
   return {
     start, set, lean, vol, ready,
-    volume(k, v) { vol[k] = v; if (ac) bus[k].gain.setTargetAtTime(v, ac.currentTime, .05); },
+    volume(k, v) { vol[k] = v; if (ac) bus[k].gain.setTargetAtTime(mixed(k), ac.currentTime, .05); },
+    rested(on) { if (on === resting) return; resting = on; if (ac) for (const k in REST) bus[k].gain.setTargetAtTime(mixed(k), ac.currentTime, 2); },
     touch(kind, pan = 0, soft = 1) { play('touch-' + (BODY[kind] ? kind : 'counter'), soft * 1.4, pan, R(.97, 1.03)); },
     pound(crushed, side = 0) { const pan = side * .3 + R(-.5, .5); play('pound', R(1.05, 1.25), pan, R(.94, 1.06)); play('pinch', .4 + crushed, pan, R(.6, .8)); }, // each strike lands somewhere new
     stone(side = 0) { play('stone', .8, side, R(.95, 1.05)); },
