@@ -18,7 +18,7 @@ h1,h2{font:400 34px/1.1 "Yatra One",Mukta,serif;margin:0}
 #card{position:fixed;inset:auto 0 0;background:var(--rose);border-top:6px solid #54102a;text-align:center;pointer-events:none;
   padding:14px max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 #line{margin:4px 0 10px}
-@media(max-width:350px){#title{font-size:27px}#whisper{font-size:15px;padding:8px 14px}}
+@media(max-width:350px){#share{gap:8px!important}#title{font-size:27px}#whisper{font-size:15px;padding:8px 14px}}
 /* The same things for keyboard and screen reader users; unseen until focused. */
 #keys button{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);opacity:0;pointer-events:none;background:var(--cream);color:var(--ink);padding:14px 24px;border-radius:26px;white-space:nowrap}
 #keys button:focus-visible{opacity:1}
@@ -39,6 +39,21 @@ nav svg{width:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:r
 #taste li{display:grid;grid-template-columns:92px 1fr 48px;gap:8px;padding:5px 0;border-top:1px solid #a23c63}
 #taste span:first-child,#taste span:last-child{font-weight:700}#taste span:last-child{text-align:right}
 #taste i{display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:7px;vertical-align:-4px;border:2px solid var(--cream)}
+
+#share{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;font-weight:700}
+#share span{margin-right:4px;white-space:nowrap}
+#share [data-net=facebook] svg{width:29px}
+#share button{width:46px;height:46px;border-radius:50%;background:var(--cream);color:var(--ink);display:grid;place-items:center;padding:0;touch-action:manipulation}
+#share svg{width:21px;fill:currentColor}#share .outline{width:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+
+#post{border:0;border-radius:22px;padding:22px;background:var(--rose);color:var(--cream);width:min(700px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
+#post[open]{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:center}
+#post::backdrop{background:#1a0410b3}
+#post img{width:100%;border-radius:12px;display:block}
+#post p{margin:0 0 14px}#posthelp{font-size:19px;font-weight:700;min-height:3em}#postwords{white-space:pre-line;overflow-wrap:anywhere;font-size:16px;user-select:text;-webkit-user-select:text}
+#post a,#post button{display:block;width:100%;margin-top:8px;padding:12px;border-radius:24px;border:2px solid var(--cream);background:none;color:var(--cream);font:700 17px/1.2 Mukta,system-ui,sans-serif;text-align:center;text-decoration:none}
+#post #postgo{background:var(--cream);color:var(--ink)}
+@media(max-width:560px){#post[open]{grid-template-columns:1fr}#post img{width:min(60%,38vh);margin:auto}}
 
 /* While you touch something, everything else goes quiet. */
 nav{transition:opacity .9s}.hush nav{opacity:.15}

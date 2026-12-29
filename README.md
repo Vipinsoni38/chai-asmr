@@ -33,17 +33,20 @@ The finished cup gets a score out of 100:
 - **Colour, 20:** a warm caramel. The gold line on the little glass shows how much to pour.
 - **Fragrance, 20:** crushed ginger and elaichi, plus a couple of other spices.
 
+You can share the finished cup on X, Facebook or Instagram as a picture, with a few words and the link.
+
 ## Run it on your computer
 
 Open `index.html` in a browser. There is nothing to install or build.
 
 ## How it is made
 
-Plain HTML, CSS and JavaScript. There are no image or sound files in the game: the kitchen is drawn on a canvas, and every sound is made live with Web Audio.
+Plain HTML, CSS and JavaScript. There are no image or sound files in the game: the kitchen is drawn on a canvas, and the game records its own sounds with Web Audio when the page opens, then plays those recordings back so it stays light on phones.
 
 - `audio.js`: the sounds
 - `draw.js`: the kitchen and everything in it
 - `score.js`: the right amounts, and how the cup is judged
+- `share.js`: the picture and words for sharing
 - `game.js`: picking things up, the simulation, the camera and input
 
 After changing a script or the stylesheet, raise its `?v=` number in `index.html` so browsers fetch the new one.

@@ -262,6 +262,11 @@ function drawMortar(n, hit, live, amt, carried) {
   for (let i = 0; i < 46; i++) { const x = hash(i + 1) * 190 - 95, y = -34 + hash(i + 60) * 62; if (Math.abs(x) < 100 - y) oval(x, y, 2, 1.6, i % 2 ? 'rgba(255,255,255,.28)' : 'rgba(20,30,34,.3)'); }
   oval(0, -66, 112, 35, '#c3cbc6'); oval(0, -63, 95, 27, '#48545a'); oval(0, -54, 80, 18, '#364147');
   c.save(); c.beginPath(); c.moveTo(-95, -420); c.lineTo(-95, -63); c.ellipse(0, -63, 95, 27, 0, Math.PI, 0, true); c.lineTo(95, -420); c.clip();
+  const pestle = () => {
+    const y = -62 - (1 - hit) * (live ? 78 : 14), tx = live ? 28 : 58;
+    shape(grad(-20, 0, 50, 0, '#8b9695', '#d5dbd4', '#59656a'), () => { c.moveTo(-24, y - 16); c.quadraticCurveTo(0, y + 16, 26, y - 12); c.lineTo(tx + 17, y - 170); c.quadraticCurveTo(tx + 2, y - 188, tx - 13, y - 172); });
+  };
+  if (!live && !carried) pestle(); // resting: tucked behind the ginger
   const br = clamp(n / 10), cnt = (9 + Math.min(n, 12) * 5) * amt | 0;
   for (let i = 0; i < cnt; i++) {
     const a = hash(i) * TAU, r = Math.sqrt(hash(i + 100)) * 66, sz = lerp(17, 5, br) * (.7 + hash(i + 200) * .6), jump = hit * 16 * hash(i + 300);
@@ -269,8 +274,7 @@ function drawMortar(n, hit, live, amt, carried) {
     if (i % 3) { oval(0, 1.5, sz, sz * .62, '#a87532'); oval(0, 0, sz, sz * .58, '#ecc671'); } else { oval(0, 0, sz, sz * .52, '#7fa848'); line('#55772c', 1.5, () => { c.moveTo(-sz * .8, 0); c.lineTo(sz * .8, 0); }); }
     c.restore();
   }
-  const y = -62 - (1 - hit) * (live ? 78 : 14), tx = live ? 28 : 58;
-  if (!carried) shape(grad(-20, 0, 50, 0, '#8b9695', '#d5dbd4', '#59656a'), () => { c.moveTo(-24, y - 16); c.quadraticCurveTo(0, y + 16, 26, y - 12); c.lineTo(tx + 17, y - 170); c.quadraticCurveTo(tx + 2, y - 188, tx - 13, y - 172); });
+  if (live) pestle();
   c.restore(); c.restore();
 }
 
@@ -339,6 +343,12 @@ function drawAmount(x, y, k, a, { amount, name, layers, mark, leaf, right }) {
   path(); c.strokeStyle = 'rgba(255,241,218,.8)'; c.lineWidth = 2; c.stroke();
   if (mark) { const my = at(mark); line('#f8ab25', 2.5, () => { c.moveTo(-25, my); c.lineTo(25, my); }); for (const s of [-1, 1]) shape('#f8ab25', () => { c.moveTo(s * 25, my); c.lineTo(s * 35, my - 6); c.lineTo(s * 35, my + 6); }); }
   c.restore();
+}
+// A small name tag. k keeps it the same size on screen however close the view is.
+function drawName(text, x, y, k, a, L, R, top) {
+  c.save(); c.font = '700 19px Mukta,system-ui,sans-serif'; const w = c.measureText(text).width + 30, half = w / 2 * k + 6;
+  c.globalAlpha = a; c.translate(clamp(x, L + half, R - half), Math.max(y, top + 26 * k)); c.scale(k, k);
+  box(-w / 2, -18, w, 36, 18, '#fff1da'); c.fillStyle = '#3a0a1d'; c.textAlign = 'center'; c.fillText(text, 0, 6.5); c.restore();
 }
 function drawStrainer() {
   const x = GX, y = -136;

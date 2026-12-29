@@ -8,7 +8,7 @@ mq.addEventListener?.('change', () => calm = mq.matches);
 const fresh = () => ({ mode: 'kitchen', water: 0, milk: 0, tea: 0, leaves: 0, infuse: 0, marble: 0, sugar: 0, spices: [], floats: [], pounds: 0, bits: 1,
   lit: false, temp: 0, foam: 0, peaked: false, rises: 0, brew: 0, turns: 0, poured: 0, glass: 0, froth: 0, biscuits: 4 });
 let S = { ...fresh(), mode: 'home' };
-const fx = { spin: 0, swirl: 0, rings: [], bubbles: [], falls: [], steam: [], splash: [], taps: [], hit: 0, live: 0, lift: 0, flame: 0, knob: 0, igniting: 0, stirA: 0, clinkA: 0, high: .35, sip: 0, dunk: 0, serve: 0, hush: 0, focus: 0, up: 0, spoon: 0, badge: 0, badgeOf: 'water' };
+const fx = { spin: 0, swirl: 0, rings: [], bubbles: [], falls: [], steam: [], splash: [], taps: [], hit: 0, live: 0, lift: 0, flame: 0, knob: 0, igniting: 0, stirA: 0, clinkA: 0, high: .35, sip: 0, dunk: 0, serve: 0, hush: 0, focus: 0, up: 0, spoon: 0, badge: 0, badgeOf: 'water', name: null };
 const pan = { lx: -RX, ly: STOVE_Y + RIM, a: 0 };
 const cam = { x: 0, y: 0, s: 0, pad: 0 };
 let W = 1, H = 1, D = 1, wide = false, held = null, ptr = null, heldFor = 0, idle = 3, rested = 0, tapMode = false, busy = 0;
@@ -69,8 +69,8 @@ function grab(k, x, y, auto) {
   if (k === 'biscuit') return dunk();
   held = k; fx.auto = !!auto;
   if (k === 'mortar') { pound(side); return; }
-  if (WELLS.includes(k)) { Sound.grain(); Sound.grain(); Sound.touch('dabba', side, .5); }
-  else if (k === 'stir') { fx.stirA = Math.atan2((y - panSurface()) / .36, x); Sound.clink(.012); }
+  if (WELLS.includes(k)) { const [wx, wy] = wellAt(WELLS.indexOf(k)); nameIt(SPICES[k], place.dabba[0] + wx, place.dabba[1] + wy - 88); Sound.pinch(side); Sound.touch('dabba', side, .5); }
+  else if (k === 'stir') { fx.stirA = Math.atan2((y - panSurface()) / .36, x); Sound.clink(.8); }
   else if (k === 'pour') { ptr && (ptr.h0 = fx.high); }
   else Sound.touch(k, side);
 }
@@ -85,11 +85,20 @@ function letGo(cancel) {
   else if (k === 'stir' && S.turns > .5) Sound.taps();
   if (items[k]) items[k].done = false;
 }
-function pound(side = 0) { S.pounds++; fx.hit = 1; fx.focus = 2.6; S.bits > .1 ? Sound.pound(clamp(S.pounds / 10), side) : Sound.touch('mortar', side, 1.6); try { navigator.vibrate?.(8); } catch {} }
+const GINGER = 'Ginger and elaichi';
+const nameIt = (text, x, y) => { fx.name = { text, x, y, t: 1.8 }; };
+function naming(dt) { // names follow what you hold, then linger a moment
+  const m = items.mortar, g = items.sugar.p;
+  if (WELLS.includes(held)) { const [wx, wy] = wellAt(WELLS.indexOf(held)), q = ptr?.moved ? toWorld(ptr) : { x: place.dabba[0] + wx, y: place.dabba[1] + wy }; nameIt(SPICES[held], q.x, q.y - 88); }
+  else if (held === 'mortar' && m.away && S.bits > 0) nameIt(GINGER, m.p.x - 200 * m.p.up, m.p.y - 120 + 40 * m.p.up);
+  else if (held === 'sugar') nameIt('Sugar' + (S.sugar > 1 ? ', ' + S.sugar + ' spoons' : ''), g.x + 24, g.y - 52);
+  if (fx.name && (fx.name.t -= dt) <= 0) fx.name = null;
+}
+function pound(side = 0) { if (S.bits > .1) nameIt(GINGER, items.mortar.hx - 100, items.mortar.hy - (wide ? 170 : 110)); S.pounds++; fx.hit = 1; fx.focus = 2.6; S.bits > .1 ? Sound.pound(clamp(S.pounds / 10), side) : Sound.stone(side); try { navigator.vibrate?.(8); } catch {} }
 function turnKnob() { if (S.lit) { S.lit = false; Sound.tick(); } else if (!fx.igniting) fx.igniting = .001; }
 function toServe() { held = null; S.glass = 0; S.mode = 'serve'; fx.high = .35; rested = 0; }
 function toSip() { held = null; S.mode = 'sip'; idle = 0; Sound.glass(); }
-function begin() { S = fresh(); held = null; Object.assign(fx, { bubbles: [], rings: [], falls: [], igniting: 0, sip: 0, dunk: 0, focus: 0, lift: 0, badge: 0 }); idle = 2; }
+function begin() { S = fresh(); photo = null; noteTill = 0; held = null; Object.assign(fx, { bubbles: [], rings: [], falls: [], igniting: 0, sip: 0, dunk: 0, focus: 0, lift: 0, badge: 0, name: null }); idle = 2; }
 function sip() { if (busy > T) return; busy = T + 1.7; fx.sip = 1.7; Sound.sip(); }
 function dunk() { if (busy > T || S.biscuits < 1 || S.glass < .06) return; busy = T + 2.9; fx.dunk = 2.9; S.biscuits--; Sound.touch('counter'); }
 
@@ -98,7 +107,7 @@ function suggest() {
   const m = items.mortar, at = k => [items[k].hx, items[k].hy - items[k].h * items[k].hk / 2];
   if (S.water < .3) return ['Hold the jug to pour', ...at('water')];
   if (!S.lit && !fx.igniting && S.rises < 1) return ['Turn the knob', 0, 32];
-  if (!S.spices.includes('crush')) return S.pounds < 4 ? ['Tap the mortar to pound', m.hx, m.hy - 40] : ['Carry the mortar to the pan', m.hx, m.hy - 40];
+  if (!S.spices.includes('crush')) return S.pounds < 4 ? ['Tap the mortar to crush the ginger', m.hx, m.hy - 40] : ['Carry the ginger to the pan', m.hx, m.hy - 40];
   if (S.spices.length < 2) return ['Take a pinch of something', ...place.dabba];
   if (!S.tea) return ['Hold the tea tin, about a spoon', ...at('tea')];
   if (!S.milk) return [S.water > .08 ? 'Hold the milk, down to its line' : 'Hold the milk', ...at('milk')];
@@ -109,6 +118,7 @@ function suggest() {
 }
 function words() {
   if (S.mode === 'home') return '';
+  if (S.mode === 'sip' && T < noteTill) return note;
   if (S.mode === 'sip') return idle > 4 && fx.dunk <= 0 && fx.sip <= 0 ? S.glass > .06 ? 'Touch the glass to sip' : 'Touch the glass for another cup' : '';
   if (S.mode === 'serve') return held ? '' : S.glass > .02 ? 'Hold to keep pouring' : 'Hold, and slide up slowly';
   if (held === 'pan') return S.foam > .06 ? 'Breathe out' : S.rises ? ['', 'One boil', 'Two boils', 'Three boils, just right'][S.rises] || S.rises + ' boils' : '';
@@ -124,7 +134,7 @@ function write() {
   document.body.classList.toggle('hush', !!held);
   const key = S.mode + (S.glass > .06); if (key === carded) return; carded = key;
   $('card').hidden = S.mode !== 'sip';
-  if (S.mode === 'sip') { const t = taste(S); $('title').textContent = `Your chai, ${t.total}/100`; $('line').textContent = S.glass > .06 ? t.line : 'All gone. Stay with the rain a while.'; showTaste(); }
+  if (S.mode === 'sip') { const t = taste(S); $('title').textContent = `Your chai, ${t.total}/100`; $('line').textContent = S.glass > .06 ? t.line : 'All gone. Stay with the rain a while.'; showTaste(); if (!photo) takePhoto(); }
   keys();
 }
 
@@ -176,19 +186,19 @@ function update(dt) {
     pouring = true; fx.badge = 2.6; fx.badgeOf = k; const was = S[k]; S[k] = Math.min(CAP[k], S[k] + dt * .12, MAX / ML - S[k === 'water' ? 'milk' : 'water']); pourP = fillOf(S); S.temp = Math.max(0, S.temp - dt * .12);
     cue(k, was);
     if (k === 'milk') S.marble = Math.min(1, S.marble + dt * .5);
-    const x = landX(k); if (chance(9, dt)) ring(x, 70); if (chance(26, dt)) Sound.bubble(rnd(280, 620) + pourP * 520, rnd(.03, .12)); if (chance(18, dt)) splash(x, 1, .6);
+    const x = landX(k); if (chance(9, dt)) ring(x, 70); if (chance(18, dt)) splash(x, 1, .6);
     Sound.lean('pour', x / 130);
   }
   fx.badge = Math.max(0, fx.badge - dt);
   // Tea leaves
-  if (on.tea && S.tea < 1) { const was = S.tea; S.tea = Math.min(1, S.tea + dt * .14); cue('tea', was); fx.badge = 2.6; fx.badgeOf = 'tea'; S.leaves = S.tea * 90 | 0; const x = items.tea.p.x - 30; if (chance(60, dt)) fall('leaf', x + rnd(-24, 24), items.tea.p.y + 26); if (chance(40, dt)) Sound.grain(); }
+  if (on.tea && S.tea < 1) { const was = S.tea; S.tea = Math.min(1, S.tea + dt * .14); cue('tea', was); fx.badge = 2.6; fx.badgeOf = 'tea'; S.leaves = S.tea * 90 | 0; const x = items.tea.p.x - 30; if (chance(60, dt)) fall('leaf', x + rnd(-24, 24), items.tea.p.y + 26); }
   S.infuse += (S.tea - S.infuse) * ease(.08 + S.temp * .3, dt);
   // Sugar: one spoon each time you pick it up
-  if (on.sugar && !items.sugar.done && S.sugar < 6) { items.sugar.done = true; S.sugar++; const p = items.sugar.p; for (let i = 0; i < 24; i++) fall('grain', p.x + rnd(-10, 26), p.y + 8 - i * 7); }
+  if (on.sugar && !items.sugar.done && S.sugar < 6) { items.sugar.done = true; S.sugar++; Sound.sugar(); const p = items.sugar.p; for (let i = 0; i < 24; i++) fall('grain', p.x + rnd(-10, 26), p.y + 8 - i * 7); }
   // What you crushed goes into the pan
   if (on.mortar && S.bits > 0) {
     S.bits = Math.max(0, S.bits - dt / 1.5); const p = items.mortar.p;
-    if (chance(46, dt)) fall('bit', p.x - 112 + rnd(-16, 22), p.y + rnd(0, 30)); if (chance(9, dt)) Sound.scrape(); if (chance(30, dt)) Sound.grain();
+    if (chance(46, dt)) fall('bit', p.x - 112 + rnd(-16, 22), p.y + rnd(0, 30));
     if (!S.bits) { S.spices.push('crush'); S.floats.push('crush', 'crush', 'crush'); }
   }
 
@@ -197,12 +207,14 @@ function update(dt) {
   if (S.mode === 'serve') {
     if (held === 'pour' && ptr) fx.high = clamp(ptr.h0 + (ptr.y0 - ptr.y) / 210);
     const full1 = share(S); straining = held === 'pour' && pan.a < -.72 && S.glass < full1;
-    if (straining) { S.glass = Math.min(full1, S.glass + dt * .13); S.froth = clamp(S.froth + dt * .2 * (fx.high - .12)); if (chance(24, dt)) Sound.bubble(rnd(420, 700) + S.glass * 950, rnd(.03, .1)); Sound.lean('pour', 0); }
+    if (straining) { S.glass = Math.min(full1, S.glass + dt * .13); S.froth = clamp(S.froth + dt * .2 * (fx.high - .12)); Sound.lean('pour', 0); }
     rested = held ? 0 : rested + dt;
     S.poured = S.glass / full1;
     if (S.glass >= full1 || (S.glass > .1 && rested > 8)) toSip(); else if (S.glass < .02 && rested > 7) S.mode = 'kitchen';
   }
   Sound.set('pour', pouring || straining ? .45 + (straining ? fx.high * .4 : 0) : 0, straining ? 900 + S.glass * 1500 + fx.high * 500 : 600 + pourP * 1200);
+
+  Sound.set('shake', on.tea && S.tea < 1 ? .8 : 0); Sound.set('tip', on.mortar && S.bits > 0 ? .7 : 0); Sound.set('fizz', S.foam > .05 && S.lit ? S.foam * .5 : 0);
 
   // Flame
   if (fx.igniting) { const was = fx.igniting; fx.igniting += dt; for (const t of [.05, .3, .55]) if (was < t && fx.igniting >= t) Sound.tick(); if (fx.igniting > .85) { S.lit = true; fx.igniting = 0; Sound.whoosh(); } }
@@ -216,12 +228,12 @@ function update(dt) {
   else if (fx.up && fx.lift < .12) { fx.up = 0; if (kitchen) Sound.rest(); }
   S.temp = clamp(S.temp + (S.lit && full > .02 && !lifting ? dt / 9 : -dt / 30));
   const climbs = kitchen && S.lit && !lifting && !adding && held !== 'stir' && S.temp > .92 && S.milk > .05 && S.tea > .05;
-  if (climbs) { S.foam = Math.min(.95, S.foam + dt / 5.4); if (chance(S.foam * 40, dt)) Sound.fizz(); } else S.foam = Math.max(0, S.foam - dt / (adding || held === 'stir' ? 14 : 5.2));
+  if (climbs) { S.foam = Math.min(.95, S.foam + dt / 5.4); } else S.foam = Math.max(0, S.foam - dt / (adding || held === 'stir' ? 14 : 5.2));
   if (S.foam > .6) S.peaked = true; if (S.peaked && S.foam <= .06) { S.peaked = false; S.rises++; }
   S.brew = lerp(S.brew, S.rises, ease(.8, dt));
   const heat = S.lit && full > .02 ? clamp(S.temp * .55 + S.foam * .45) * (1 - clamp(fx.lift) * .6) : 0;
   Sound.set('simmer', heat * .5, 200 + heat * 160);
-  if (chance(heat * 34, dt)) { if (fx.bubbles.length < 40) { const a = rnd(0, TAU), r = rnd(0, 108); fx.bubbles.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, r: rnd(3, 5 + heat * 7), t: 0, l: rnd(.3, .8) }); } Sound.bubble(rnd(170, 520), rnd(.015, .07) * (.4 + heat)); }
+  if (chance(heat * 34, dt)) { if (fx.bubbles.length < 40) { const a = rnd(0, TAU), r = rnd(0, 108); fx.bubbles.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, r: rnd(3, 5 + heat * 7), t: 0, l: rnd(.3, .8) }); } }
   fx.bubbles = fx.bubbles.filter(b => (b.t += dt) < b.l); fx.rings = fx.rings.filter(r => (r.t += dt * 1.1) < 1); fx.taps = fx.taps.filter(r => (r.t += dt * 1.6) < 1);
 
   // Stirring follows the finger
@@ -229,8 +241,8 @@ function update(dt) {
   if (held === 'stir') {
     if (ptr && !fx.auto) { const q = toWorld(ptr); let d = Math.atan2((q.y - panSurface()) / .36, q.x) - fx.stirA; d = clamp(Math.atan2(Math.sin(d), Math.cos(d)), -7 * dt, 7 * dt); if (ptr.moved) { fx.stirA += d; speed = d / dt; } }
     else { speed = 2.3; fx.stirA += speed * dt; }
-    if (full > .02) { S.turns += Math.abs(speed) * dt / TAU; S.marble = Math.max(0, S.marble - Math.abs(speed) * dt / 20); if (chance(Math.abs(speed) * 2, dt)) Sound.bubble(rnd(300, 700), .04); }
-    fx.clinkA += Math.abs(speed) * dt; if (fx.clinkA > 4.6) { fx.clinkA = rnd(0, 1.6); Sound.clink(rnd(.006, .016)); }
+    if (full > .02) { S.turns += Math.abs(speed) * dt / TAU; S.marble = Math.max(0, S.marble - Math.abs(speed) * dt / 20); }
+    fx.clinkA += Math.abs(speed) * dt; if (fx.clinkA > 4.6) { fx.clinkA = rnd(0, 1.6); Sound.clink(rnd(.4, 1)); }
   } else S.marble = Math.max(0, S.marble - dt * (S.rises ? .1 : .004));
   Sound.set('stir', Math.min(Math.abs(speed) * .09, .4) * (full > .02 ? 1 : .4), 1500 + Math.abs(speed) * 260); Sound.lean('stir', Math.cos(fx.stirA) * .85);
   fx.swirl = lerp(fx.swirl, full > .02 ? Math.abs(speed) : 0, ease(speed ? 3 : .7, dt)); fx.spoon = lerp(fx.spoon, held === 'stir' ? 1 : 0, ease(8, dt));
@@ -240,8 +252,8 @@ function update(dt) {
   fx.falls = fx.falls.filter(f => {
     f.v += 950 * dt; f.y += f.v * dt; f.x += (f.vx || 0) * dt; if (f.v < 0 || f.y < panSurface()) return true;
     if (f.kind === 'leaf') { if (chance(12, dt)) ring(f.x, 22); }
-    else if (f.kind === 'grain') { Sound.grain(); if (Math.random() < .3) ring(f.x, 24); }
-    else if (f.kind === 'bit') { if (full > .02) { Sound.bubble(rnd(350, 800), rnd(.05, .12)); ring(f.x, 34); splash(f.x, 1, .7); } else Sound.touch('pan', 0, .15); }
+    else if (f.kind === 'grain') { if (Math.random() < .3) ring(f.x, 24); }
+    else if (f.kind === 'bit') { if (full > .02) { ring(f.x, 34); splash(f.x, 1, .7); } }
     else { if (!S.spices.includes(f.kind)) S.spices.push(f.kind); if (S.floats.length < 16) S.floats.push(f.kind); if (full > .02) { Sound.plop(f.kind === 'cinnamon' ? 1.3 : f.kind === 'tulsi' ? .7 : 1); ring(f.x, 110); ring(f.x, 60); splash(f.x, 8); } else Sound.touch('pan', 0, .6); }
     return false;
   });
@@ -261,7 +273,7 @@ function update(dt) {
   pan.lx = lerp(pan.lx, sv ? GX + 34 : -RX, e); pan.ly = lerp(pan.ly, sv ? -212 - fx.high * 210 : STOVE_Y + RIM - fx.lift * 74, ease(sv ? 3.6 : 7, dt));
   pan.a = lerp(pan.a, sv ? (held === 'pour' ? -.86 - S.poured * .35 : -.16) : 0, e);
   fx.hush = lerp(fx.hush, held && !ptr?.moved ? 1 : 0, ease(held ? .7 : 1.6, dt));
-  write();
+  naming(dt); write();
 }
 function fall(kind, x, y) { fx.falls.push({ kind, x, y, v: 40, r: rnd(-2, 2) }); }
 
@@ -308,6 +320,7 @@ function render(dt) {
   if (WELLS.includes(held)) { const i = WELLS.indexOf(held), q = ptr?.moved ? toWorld(ptr) : { x: place.dabba[0] + wellAt(i)[0], y: place.dabba[1] + wellAt(i)[1] }; c.save(); c.translate(q.x, q.y - 34); c.scale(1.25, 1.25); flat[held](); c.restore(); }
 
   if (fx.badge > 0 && S.mode === 'kitchen') drawTag();
+  if (fx.name && S.mode === 'kitchen') drawName(fx.name.text, fx.name.x, fx.name.y, .9 / cam.s, clamp(fx.name.t * 2), cam.x - W / 2 / s, cam.x + W / 2 / s, cam.y - (H - cam.pad) / s);
   for (const q of fx.splash) oval(q.x, q.y, 3, 3.6, rgb(mix(liquidColour(S), WHITE, .45)));
   if (sip && S.glass > .06 && fx.sip <= 0 && fx.dunk <= 0) drawScent(S.spices, GX, -140, 250, 1);
   if (S.mode === 'kitchen' && S.temp > .5 && fillOf(S) > .02) drawScent(S.spices, 0, pan.ly - 50, 210, (.25 + S.foam * .5) * clamp(S.temp * 2 - 1));
@@ -361,7 +374,7 @@ function keys() {
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') closeMix(); if (S.mode === 'serve' && /^Arrow(Up|Down)$/.test(e.key)) { fx.high = clamp(fx.high + (e.key === 'ArrowUp' ? .08 : -.08)); e.preventDefault(); } });
 const drop = () => { letGo(true); ptr = null; };
-addEventListener('blur', drop); document.addEventListener('visibilitychange', () => { if (document.hidden) { drop(); for (const n of ['pour', 'stir']) Sound.set(n, 0); } });
+addEventListener('blur', drop); document.addEventListener('visibilitychange', () => { if (document.hidden) { drop(); for (const n of ['pour', 'stir', 'shake', 'tip']) Sound.set(n, 0); } });
 $('again').onclick = () => { Sound.start(); begin(); };
 $('mix').onclick = () => { Sound.start(); const m = $('mixer'); m.hidden = !m.hidden; $('mix').setAttribute('aria-expanded', String(!m.hidden)); };
 
