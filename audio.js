@@ -68,12 +68,12 @@ const Sound = (() => {
   const LOOPS = {
     rain: { to: 'rain', len: 13, echo: .03, make(s) { s.bed('pink', .42, ['lowpass', 2600], ['highpass', 260]); s.bed('brown', .2, ['lowpass', 320]); s.crowd(9, t => { const f = R(900, 3400); s.tone(f, f * .8, { g: R(.008, .045), dur: R(.02, .06), pan: R(-1, 1), at: t }); }); } },
     flame: { to: 'kitchen', len: 5, echo: 0, make(s) { s.bed('pink', 1, ['bandpass', 520, .6]); } },
-    pour: { to: 'kitchen', len: 7, echo: .08, base: 900, make(s) { s.bed('white', .8, ['bandpass', 900, 1.1], ['lowpass', 4200]); s.crowd(19, t => s.bubble(R(330, 1050), R(.3, .85), t)); } },
-    simmer: { to: 'kitchen', len: 9, echo: .08, base: 300, make(s) { s.bed('brown', 1, ['bandpass', 240, .8]); s.crowd(14, t => s.bubble(R(170, 520), R(.2, .85), t)); } },
-    fizz: { to: 'kitchen', len: 5, echo: .05, make(s) { s.crowd(34, t => s.grain(R(.25, 1), t, R(-.9, .9), R(5000, 9500))); } },
-    shake: { to: 'kitchen', len: 4, echo: .08, make(s) { s.crowd(42, t => s.grain(R(.6, 2), t)); } },
-    stir: { to: 'kitchen', len: 5, echo: .06, base: 2000, make(s) { s.bed('white', 1, ['bandpass', 2000, 2.2]); s.crowd(5, t => s.bubble(R(300, 700), R(.3, .7), t)); } },
-    tip: { to: 'kitchen', len: 4, echo: .08, make(s) { s.crowd(7, t => s.hiss(R(900, 1500), R(1800, 2600), 1.6, { g: R(.25, .5), dur: R(.08, .2), attack: .03, pan: R(-.4, .4), at: t })); s.crowd(26, t => s.grain(R(.5, 1.6), t)); s.crowd(13, t => s.bubble(R(350, 800), R(.2, .5), t)); } },
+    pour: { to: 'kitchen', len: 9, echo: .03, base: 900, make(s) { s.bed('white', .6, ['bandpass', 900, 1.1], ['lowpass', 4200]); s.crowd(14, t => s.bubble(R(330, 1050), R(.3, .85), t)); } },
+    simmer: { to: 'kitchen', len: 13, echo: .03, base: 300, make(s) { s.bed('brown', .8, ['bandpass', 240, .8]); s.crowd(9, t => s.bubble(R(170, 520), R(.2, .7), t)); } },
+    fizz: { to: 'kitchen', len: 6, echo: 0, make(s) { s.crowd(34, t => s.grain(R(.4, 1.6), t, R(-.9, .9), R(5000, 9500))); } },
+    shake: { to: 'kitchen', len: 6, echo: .02, make(s) { s.crowd(42, t => s.grain(R(.8, 2.8), t, R(-.7, .7))); } },
+    stir: { to: 'kitchen', len: 7, echo: .02, base: 2000, make(s) { s.bed('white', 1, ['bandpass', 2000, 2.2]); s.crowd(5, t => s.bubble(R(300, 700), R(.3, .7), t)); } },
+    tip: { to: 'kitchen', len: 5, echo: .03, make(s) { s.crowd(7, t => s.hiss(R(900, 1500), R(1800, 2600), 1.6, { g: R(.25, .5), dur: R(.08, .2), attack: .03, pan: R(-.4, .4), at: t })); s.crowd(26, t => s.grain(R(.5, 1.6), t)); s.crowd(13, t => s.bubble(R(350, 800), R(.2, .5), t)); } },
     // Tanpura (Pa, Sa, Sa, low Sa) with a few plucked notes from raag Megh, the rain raga
     music: { to: 'music', len: 49.2, tail: 7, ringing: true, echo: .3, rate: 22050, make(s) {
       const h = 24, re = new Float32Array(h), im = new Float32Array(h); for (let i = 1; i < h; i++) im[i] = (i % 5 === 0 ? 1.5 : 1) / Math.pow(i, 1.05); const wave = s.ac.createPeriodicWave(re, im);
@@ -90,6 +90,8 @@ const Sound = (() => {
   const BODY = { water: [[610, 1470, 2350], .24, 1.3], milk: [[2080, 3350, 5200], .15, .5], tea: [[470, 1270, 2210], .22, .25], sugar: [[1900, 2870], .15, .5], mortar: [[185, 410], .5, .16],
     pan: [[540, 1130, 1980], .22, 1], dabba: [[1350, 2750, 4100], .14, .6], tray: [[820, 1960, 3100], .15, .9], tile: [[1650, 2900], .22, .08], window: [[930, 2240], .24, .13], counter: [[230, 380], .5, .08], leaf: [[300], .04, .05] };
   const SHOTS = { // seconds, how many different takes, what to record
+    bubble: [.2, 8, (s, t) => s.bubble(450, .8, t)],
+    grit: [.12, 8, (s, t) => { s.grain(R(1, 2.2), t, 0); if (Math.random() < .5) s.grain(R(.4, 1), t + R(.01, .05), 0); }],
     pound: [.9, 4, (s, t) => { s.tone(210, 92, { g: .8, dur: .15, attack: .005, at: t }); s.tone(870, 840, { g: .14, dur: .09, at: t }); s.hiss(1900, 900, 1, { g: .6, dur: .07, attack: .006, at: t }); for (let i = 0; i < 12; i++) s.grain(R(.3, .9), t + R(.01, .22), R(-.4, .4), R(1800, 5000)); }],
     stone: [.6, 2, (s, t) => { s.chime([185, 410], .8, .16, t); s.hiss(2600, 1500, 1.2, { g: .3, dur: .02, at: t }); }],
     plop: [.7, 4, (s, t) => { s.tone(300, 620, { g: .8, dur: .11, attack: .006, at: t }); s.bubble(R(500, 800), .5, t + .07); s.bubble(R(700, 1100), .3, t + .13); s.hiss(1800, 900, .8, { g: .3, dur: .12, at: t }); }],
@@ -111,7 +113,7 @@ const Sound = (() => {
   const tapes = {}, slots = {}; let strip, thunder, onTape = () => {};
   async function record() {
     let end = 0; for (const k in SHOTS) { slots[k] = []; for (let i = 0; i < SHOTS[k][1]; i++) { slots[k].push(end); end += SHOTS[k][0]; } }
-    const s = studio(end + .2, .08); for (const k in SHOTS) for (const t of slots[k]) SHOTS[k][2](s, t); strip = await s.take();
+    const s = studio(end + .2, .04); for (const k in SHOTS) for (const t of slots[k]) SHOTS[k][2](s, t); strip = await s.take();
     for (const k in LOOPS) {
       const l = LOOPS[k], extra = l.tail || .6; let take, rate = l.rate || 44100;
       try { const a = studio(l.len + extra, l.echo, rate); l.make(a); take = await a.take(); } catch { const a = studio(l.len + extra, l.echo); l.make(a); take = await a.take(); }
@@ -147,7 +149,7 @@ const Sound = (() => {
   }
   function lean(k, v) { const d = decks[k]; if (!d?.p || Math.abs(v - d.side) < .05 || ac.currentTime - d.sideAt < .08) return; d.side = v; d.sideAt = ac.currentTime; d.p.pan.setTargetAtTime(v, ac.currentTime, .06); }
   function play(k, level = 1, pan = 0, rate = 1) { // cut one short sound from the strip
-    if (!ac || !strip || !slots[k] || voices > 10) return;
+    if (!ac || !strip || !slots[k] || voices > 14) return;
     const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = strip; n.playbackRate.value = rate; g.gain.value = level; let last = n.connect(g), p;
     if (pan && ac.createStereoPanner) { p = ac.createStereoPanner(); p.pan.value = clamp1(pan); last = last.connect(p); } last.connect(bus.kitchen);
     voices++; n.onended = () => { voices--; g.disconnect(); p?.disconnect(); }; const list = slots[k]; n.start(0, list[Math.random() * list.length | 0], SHOTS[k][0] - .02);
@@ -156,11 +158,13 @@ const Sound = (() => {
   return {
     start, set, lean, vol, ready,
     volume(k, v) { vol[k] = v; if (ac) bus[k].gain.setTargetAtTime(v, ac.currentTime, .05); },
-    touch(kind, pan = 0, soft = 1) { play('touch-' + (BODY[kind] ? kind : 'counter'), soft, pan, R(.97, 1.03)); },
-    pound(crushed, side = 0) { play('pound', R(.85, 1), side * .3 + R(-.5, .5), R(.94, 1.06)); }, // each strike lands somewhere new
+    touch(kind, pan = 0, soft = 1) { play('touch-' + (BODY[kind] ? kind : 'counter'), soft * 1.4, pan, R(.97, 1.03)); },
+    pound(crushed, side = 0) { const pan = side * .3 + R(-.5, .5); play('pound', R(1.05, 1.25), pan, R(.94, 1.06)); play('pinch', .4 + crushed, pan, R(.6, .8)); }, // each strike lands somewhere new
     stone(side = 0) { play('stone', .8, side, R(.95, 1.05)); },
-    plop(big = 1) { play('plop', 1, R(-.3, .3), 1 / big); },
-    tick() { play('tick'); }, whoosh() { play('whoosh'); }, taps() { play('taps'); }, rest() { play('rest'); }, glass() { play('glass'); }, enough() { play('enough'); },
-    clink(level = 1) { play('clink', level, R(-.6, .6), R(.95, 1.05)); }, pinch(pan) { play('pinch', 1, pan); }, sugar() { play('sugar'); }, sip() { play('sip'); }, crunch() { play('crunch'); }
+    // One small sound for each small thing you see: a bubble breaking, a grain landing.
+    bubble(hz, level = 1) { play('bubble', level * .6, R(-.75, .75), hz / 450); }, grit(level = 1) { play('grit', level, R(-.7, .7), R(.8, 1.25)); },
+    plop(big = 1) { play('plop', 1.4, R(-.3, .3), 1 / big); },
+    tick() { play('tick', 1.4); }, whoosh() { play('whoosh'); }, taps() { play('taps', 1.5); }, rest() { play('rest'); }, glass() { play('glass'); }, enough() { play('enough'); },
+    clink(level = 1) { play('clink', level * 1.8, R(-.6, .6), R(.95, 1.05)); }, pinch(pan) { play('pinch', 1.7, pan); }, sugar() { play('sugar', 1.7); }, sip() { play('sip', 1.6); }, crunch() { play('crunch', 1.6); }
   };
 })();

@@ -8,21 +8,24 @@ A slow, relaxing chai making game. Make one cup by touching the things on the co
 
 ## How to play
 
-Do these in any order you like.
+Touch a thing once and it does the rest. Go in any order; if something is still busy, the next thing waits its turn.
 
-| Do this | To |
+| Touch | And it |
 |---|---|
-| Hold the jug, milk or tea tin | Pour it into the pan |
-| Tap the stove knob | Light the flame, or turn it off |
-| Tap the mortar | Pound the ginger and elaichi |
-| Carry the mortar to the pan | Tip them in |
-| Tap a spice, or drag it over | Add a pinch |
-| Pick up the sugar spoon | Add a spoonful |
-| Circle a finger in the pan | Stir |
-| Lift the pan when the foam climbs | Let the boil settle |
-| Touch the glass, then hold and slide up | Strain the chai |
+| The jug or the milk | Pours enough for one cup |
+| The stove knob | Lights the flame, or turns it off |
+| The mortar | Crushes the ginger and elaichi and tips them in |
+| A masala | Tosses in a pinch |
+| The tea tin | Shakes in a spoon |
+| The sugar | Adds a spoonful |
+| The pan | Stirs, then boils three times |
+| The pan again | Strains the chai into the glass |
 
-On a keyboard, press Tab to move between things and hold Space to use them.
+Touch the jug, milk or tea again for a little more, or while it is pouring to stop early.
+
+The small counter in the corner opens a checklist of what your chai has so far.
+
+On a keyboard, press Tab to move between things and Space to use them.
 
 ## What makes a good cup
 
@@ -33,7 +36,7 @@ The finished cup gets a score out of 100:
 - **Colour, 20:** a warm caramel. The gold line on the little glass shows how much to pour.
 - **Fragrance, 20:** crushed ginger and elaichi, plus a couple of other spices.
 
-You can share the finished cup on X, Facebook or Instagram, with a few warm words and the link.
+You can share the finished cup on X, with a few warm words and the link.
 
 ## Run it on your computer
 
@@ -47,7 +50,7 @@ Plain HTML, CSS and JavaScript. There are no image or sound files in the game: t
 - `draw.js`: the kitchen and everything in it
 - `score.js`: the right amounts, and how the cup is judged
 - `share.js`: the words for sharing
-- `game.js`: picking things up, the simulation, the camera and input
+- `game.js`: what each touch does, the simulation, the camera and input
 
 After changing a script or the stylesheet, raise its `?v=` number in `index.html` so browsers fetch the new one.
 

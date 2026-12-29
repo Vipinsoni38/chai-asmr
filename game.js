@@ -11,7 +11,7 @@ let S = { ...fresh(), mode: 'home' };
 const fx = { spin: 0, swirl: 0, rings: [], bubbles: [], falls: [], steam: [], splash: [], taps: [], hit: 0, live: 0, lift: 0, flame: 0, knob: 0, igniting: 0, stirA: 0, clinkA: 0, high: .35, sip: 0, dunk: 0, serve: 0, hush: 0, focus: 0, up: 0, spoon: 0, badge: 0, badgeOf: 'water', name: null };
 const pan = { lx: -RX, ly: STOVE_Y + RIM, a: 0 };
 const cam = { x: 0, y: 0, s: 0, pad: 0 };
-let W = 1, H = 1, D = 1, wide = false, held = null, ptr = null, heldFor = 0, idle = 3, rested = 0, tapMode = false, busy = 0;
+let W = 1, H = 1, D = 1, wide = false, held = null, heldFor = 0, after = 0, goal = 0, boils = 0, idle = 3, served = 0, busy = 0, queue = [];
 
 const SPICES = { crush: 'Ginger elaichi', cinnamon: 'Cinnamon', clove: 'Cloves', tulsi: 'Tulsi', fennel: 'Fennel', pepper: 'Black pepper' };
 
@@ -38,7 +38,7 @@ function view() {
   return wide ? { x: 0, w: 1360, h: 730, y: 225 } : { x: 0, w: 472, h: 890, y: 420 };
 }
 
-/* ---------- picking things up ---------- */
+/* ---------- one touch ---------- */
 const inTray = (x, y) => { const [tx, ty, k] = place.tray; return x > tx - 175 * k && x < tx + 255 * k && y > ty - 150 * k && y < ty + 95 * k; };
 function hit(x, y) {
   if (S.mode === 'serve') return 'pour';
@@ -51,88 +51,133 @@ function hit(x, y) {
   if ((dx / 94) ** 2 + (dy / 72) ** 2 < 1) return WELLS.map((k, i) => [k, Math.hypot(wellAt(i)[0] - dx, (wellAt(i)[1] - dy) * 1.4)]).sort((a, b) => a[1] - b[1])[0][0];
   if (inTray(x, y)) return 'tray';
   if (Math.hypot(x, y - 32) < 44) return 'knob';
-  if (Math.abs(x) < 142 && y > -255 && y < -148) return S.foam > .5 ? 'pan' : 'stir';
+  if (Math.abs(x) < 142 && y > -255 && y < -148) return 'pan';
   if ((Math.abs(x) < 150 && y >= -148 && y < -40) || (x > 110 && x < 310 && y > -240 && y < -120)) return 'pan';
   return null;
 }
 const surfaceAt = (x, y) => y > -50 ? 'counter' : y > -322 ? 'tile' : Math.abs(x + 221) < 50 && y > -470 ? 'leaf' : Math.abs(x) < 250 ? 'window' : y > -530 && y < -410 && Math.abs(x) > 340 ? 'milk' : 'counter';
 
-// Every way in (finger, mouse, keyboard) comes through grab and letGo.
-function grab(k, x, y, auto) {
-  Sound.start(); idle = 0; heldFor = 0;
+// One touch starts a thing and it finishes by itself (see work). Touching it again stops it early,
+// and touching something else meanwhile lines it up to go next.
+function grab(k, x, y) {
+  Sound.start(); idle = 0;
   if (S.mode === 'home') { S.mode = 'kitchen'; idle = 3; return; }
   const side = clamp((x - cam.x) * cam.s / W * 2, -1, 1);
-  if (k !== 'mortar') fx.focus = 0;
+  if (S.mode === 'serve') return;
   if (!k) { Sound.touch(surfaceAt(x, y), side); fx.taps.push({ x, y, t: 0 }); return; }
-  if (k === 'knob') return turnKnob();
-  if (k === 'tray') { Sound.touch('tray', side); if (fillOf(S) > .03) toServe(); return; }
   if (k === 'glass') return S.glass > .06 ? sip() : begin();
   if (k === 'biscuit') return dunk();
-  held = k; fx.auto = !!auto;
-  if (k === 'mortar') { pound(side); return; }
-  if (WELLS.includes(k)) { const [wx, wy] = wellAt(WELLS.indexOf(k)); nameIt(SPICES[k], place.dabba[0] + wx, place.dabba[1] + wy - 88); Sound.pinch(side); Sound.touch('dabba', side, .5); }
-  else if (k === 'stir') { fx.stirA = Math.atan2((y - panSurface()) / .36, x); Sound.clink(.8); }
-  else if (k === 'pour') { ptr && (ptr.h0 = fx.high); }
-  else Sound.touch(k, side);
+  if (k === 'knob') return turnKnob();
+  if (WELLS.includes(k)) return toss(k, side);
+  if (k === 'pan' && held === 'pan' && S.rises + S.peaked >= 3) { if (!queue.includes(k)) queue.push(k); return; } // the last boil is settling: pour once it has
+  if (held && (k === held || (k === 'pan' && held === 'stir'))) { if (k === 'sugar') queue.push(k); else if (heldFor > .8) { if (k === 'pan') boils = 0; letGo(); } return; } // a quick double tap changes nothing
+  Sound.touch(k, side); fx.taps.push({ x, y, t: 0 });
+  if (held) { if (!queue.includes(k)) queue.push(k); return; }
+  use(k);
 }
-function letGo(cancel) {
+function toss(k, side) { // a pinch, in an arc from its bowl to the pan
+  const [wx, wy] = wellAt(WELLS.indexOf(k)), x = place.dabba[0] + wx, y = place.dabba[1] + wy, t = 1.5;
+  nameIt(SPICES[k], x, y - 88); Sound.pinch(side); Sound.touch('dabba', side, .5);
+  fx.falls.push({ kind: k, x, y, vx: (rnd(-50, 50) - x) / t, v: (panSurface() - y) / t - 475 * t, r: rnd(-2, 2) });
+}
+function use(k) {
+  if (k === 'tray') { if (fillOf(S) > .03) toServe(); return; }
+  if (k === 'mortar' && !S.bits) return pound();
+  if (k === 'pan') {
+    if (S.rises >= 3) return toServe(); // boiled three times: the pan pours into the glass
+    if (S.milk > .05 && S.tea > .05) { boils = 3; if (!S.lit && !fx.igniting) turnKnob(); }
+    if (S.foam > .08 || fillOf(S) < .03) return; // already climbing: it lifts itself at the top
+    k = 'stir'; fx.stirA = 0; Sound.clink(.8);
+  }
+  if (k in GOOD) { // enough for the cup, and a little more on each touch after that
+    const good = GOOD[k](S.water > .08 ? S : { ...S, water: .5 }); fx.badge = 2.6; fx.badgeOf = k;
+    if (k === 'tea' ? S.tea >= 1 : brimming(k)) return;
+    goal = S[k] < good * .95 ? good : S[k] + .1;
+  }
+  if (k === 'sugar' && S.sugar >= 6) return;
+  if (k !== 'mortar') fx.focus = 0;
+  held = k; heldFor = after = 0;
+}
+function letGo() {
   const k = held; held = null; if (!k) return;
-  const q = ptr ? toWorld(ptr) : { x: 0, y: 0 };
-  if (WELLS.includes(k) && !cancel) {
-    const over = ptr && ptr.moved && Math.abs(q.x) < 170 && q.y < -120;
-    if (over) fx.falls.push({ kind: k, x: clamp(q.x, -90, 90), y: Math.min(q.y - 30, -270), vx: 0, v: 20, r: rnd(-2, 2) });
-    else if (!ptr || !ptr.moved) { const i = WELLS.indexOf(k), x = place.dabba[0] + wellAt(i)[0], y = place.dabba[1] + wellAt(i)[1], t = 1.5; fx.falls.push({ kind: k, x, y, vx: (rnd(-50, 50) - x) / t, v: (panSurface() - y) / t - 475 * t, r: rnd(-2, 2) }); }
-  } else if (items[k]) items[k].landing = true;
-  else if (k === 'stir' && S.turns > .5) Sound.taps();
-  if (items[k]) items[k].done = false;
+  if (items[k]) { items[k].landing = true; items[k].done = items[k].carry = false; } else if (k === 'stir' && S.turns > .5) Sound.taps();
+}
+function work(dt) { // carry on with whatever was touched, and stop when it is done
+  const m = items.mortar; let done = false;
+  if (S.mode === 'serve') { served += dt; if (!held && served > 1.2) { held = 'pour'; heldFor = 0; } return; }
+  if (S.mode !== 'kitchen') return;
+  if (!held && queue.length) use(queue.shift());
+  if (!held && boils > S.rises && S.foam > .88) { held = 'pan'; heldFor = 0; }
+  if (held === 'water' || held === 'milk') done = S[held] >= goal - .001 || brimming(held);
+  else if (held === 'tea') done = S.tea >= goal - .001 || S.tea >= 1;
+  else if (held === 'sugar') done = items.sugar.done && (after += dt) > .7;
+  else if (held === 'stir') done = heldFor > 5.5;
+  else if (held === 'pan') { done = S.foam <= 0 && (after += dt) > .7; if (done && S.rises >= boils) { boils = 0; S.lit = false; Sound.tick(); } if (done) after = 0; }
+  else if (held === 'mortar') {
+    after += dt;
+    if (!m.carry && S.pounds < 7) { if (after > .55) { after = 0; pound(rnd(-1, 1)); } } else if (!m.carry) { if (after > .9) m.carry = true; }
+    else if (S.bits > 0) after = 0; else done = after > .5;
+  }
+  if (done) letGo();
 }
 const GINGER = 'Ginger and elaichi';
 const nameIt = (text, x, y) => { fx.name = { text, x, y, t: 1.8 }; };
 function naming(dt) { // names follow what you hold, then linger a moment
   const m = items.mortar, g = items.sugar.p;
-  if (WELLS.includes(held)) { const [wx, wy] = wellAt(WELLS.indexOf(held)), q = ptr?.moved ? toWorld(ptr) : { x: place.dabba[0] + wx, y: place.dabba[1] + wy }; nameIt(SPICES[held], q.x, q.y - 88); }
-  else if (held === 'mortar' && m.away && S.bits > 0) nameIt(GINGER, m.p.x - 200 * m.p.up, m.p.y - 120 + 40 * m.p.up);
+  if (held === 'mortar' && m.away && S.bits > 0) nameIt(GINGER, m.p.x - 200 * m.p.up, m.p.y - 120 + 40 * m.p.up);
   else if (held === 'sugar') nameIt('Sugar' + (S.sugar > 1 ? ', ' + S.sugar + ' spoons' : ''), g.x + 24, g.y - 52);
   if (fx.name && (fx.name.t -= dt) <= 0) fx.name = null;
 }
 function pound(side = 0) { if (S.bits > .1) nameIt(GINGER, items.mortar.hx - 100, items.mortar.hy - (wide ? 170 : 110)); S.pounds++; fx.hit = 1; fx.focus = 2.6; S.bits > .1 ? Sound.pound(clamp(S.pounds / 10), side) : Sound.stone(side); try { navigator.vibrate?.(8); } catch {} }
-function turnKnob() { if (S.lit) { S.lit = false; Sound.tick(); } else if (!fx.igniting) fx.igniting = .001; }
-function toServe() { held = null; S.glass = 0; S.mode = 'serve'; fx.high = .35; rested = 0; }
+function turnKnob() { if (S.lit) { S.lit = false; boils = 0; Sound.tick(); } else if (!fx.igniting) fx.igniting = .001; }
+function toServe() { S.lit = false; held = null; queue = []; boils = served = 0; S.glass = 0; S.mode = 'serve'; fx.high = .35; }
 function toSip() { held = null; S.mode = 'sip'; idle = 0; Sound.glass(); }
-function begin() { S = fresh(); noteTill = 0; held = null; Object.assign(fx, { bubbles: [], rings: [], falls: [], igniting: 0, sip: 0, dunk: 0, focus: 0, lift: 0, badge: 0, name: null }); idle = 2; }
+function begin() { S = fresh(); held = null; queue = []; boils = 0; for (const k in items) { items[k].done = items[k].carry = false; items[k].landing = true; } Object.assign(fx, { bubbles: [], rings: [], falls: [], igniting: 0, sip: 0, dunk: 0, focus: 0, lift: 0, badge: 0, name: null }); idle = 2; }
 function sip() { if (busy > T) return; busy = T + 1.7; fx.sip = 1.7; Sound.sip(); }
 function dunk() { if (busy > T || S.biscuits < 1 || S.glass < .06) return; busy = T + 2.9; fx.dunk = 2.9; S.biscuits--; Sound.touch('counter'); }
 
 /* ---------- words: few, late and quiet ---------- */
 function suggest() {
   const m = items.mortar, at = k => [items[k].hx, items[k].hy - items[k].h * items[k].hk / 2];
-  if (S.water < .3) return ['Hold the jug to pour', ...at('water')];
-  if (!S.lit && !fx.igniting && S.rises < 1) return ['Turn the knob', 0, 32];
-  if (!S.spices.includes('crush')) return S.pounds < 4 ? ['Tap the mortar to crush the ginger', m.hx, m.hy - 40] : ['Carry the ginger to the pan', m.hx, m.hy - 40];
-  if (S.spices.length < 2) return ['Take a pinch of something', ...place.dabba];
-  if (!S.tea) return ['Hold the tea tin, about a spoon', ...at('tea')];
-  if (!S.milk) return [S.water > .08 ? 'Hold the milk, down to its line' : 'Hold the milk', ...at('milk')];
-  if (!S.sugar) return ['A spoon of sugar, maybe', items.sugar.hx, items.sugar.hy - 40];
-  if (S.turns < 1) return ['Circle a finger in the pan', 0, -190];
-  if (S.rises < 3) return ['Let it rise', 0, -190];
-  return ['Touch the glass to strain it', place.tray[0], place.tray[1] - 30 * place.tray[2]];
+  if (S.water < .3) return ['Touch the jug', ...at('water')];
+  if (!S.lit && !fx.igniting && S.rises < 3) return ['Touch the knob', 0, 32];
+  if (!S.spices.includes('crush')) return ['Touch the mortar to crush the ginger', m.hx, m.hy - 40];
+  if (S.spices.length < 2) return ['Touch a masala or two', ...place.dabba];
+  if (!S.tea) return ['Touch the tea tin', ...at('tea')];
+  if (!S.milk) return ['Touch the milk', ...at('milk')];
+  if (!S.sugar) return ['Touch the sugar for a spoon', items.sugar.hx, items.sugar.hy - 40];
+  if (S.rises < 3) return ['Touch the pan to stir and boil', 0, -190];
+  return ['Touch the pan to pour your chai', 0, -190];
 }
 function words() {
   if (S.mode === 'home') return '';
-  if (S.mode === 'sip' && T < noteTill) return note;
   if (S.mode === 'sip') return idle > 4 && fx.dunk <= 0 && fx.sip <= 0 ? S.glass > .06 ? 'Touch the glass to sip' : 'Touch the glass for another cup' : '';
-  if (S.mode === 'serve') return held ? '' : S.glass > .02 ? 'Hold to keep pouring' : 'Hold, and slide up slowly';
+  if (S.mode === 'serve') return '';
   if (held === 'pan') return S.foam > .06 ? 'Breathe out' : S.rises ? ['', 'One boil', 'Two boils', 'Three boils, just right'][S.rises] || S.rises + ' boils' : '';
   if (held) return '';
-  if (S.foam > .8) return 'Lift the pan';
   if (S.foam > .08) return 'Breathe in';
   return idle > 5 ? suggest()[0] : '';
+}
+// A quiet checklist, only read when you open it. Any order is fine.
+const TODO = [
+  ['Water', s => s.water > .1], ['Ginger and elaichi', s => s.spices.includes('crush')],
+  [s => { const n = s.spices.filter(k => k !== 'crush').length; return n ? `Masala, ${n} added` : 'Masala, a pinch or two'; }, s => s.spices.some(k => k !== 'crush')],
+  ['Tea', s => s.tea > .05], ['Milk', s => s.milk > .05], ['Sugar', s => s.sugar > 0], [s => `Boils, ${s.rises} of 3`, s => s.rises >= 3]
+];
+let listed = '';
+function showList(open) { $('todo').hidden = !open; $('list').setAttribute('aria-expanded', String(open)); }
+function writeList() {
+  const rows = S.mode === 'kitchen' ? TODO.map(([name, done]) => [typeof name === 'string' ? name : name(S), done(S)]) : [], key = JSON.stringify(rows);
+  if (key === listed) return; listed = key; $('list').hidden = !rows.length; if (!rows.length) return showList(false);
+  const n = rows.filter(r => r[1]).length, ul = $('todo').firstElementChild; $('list').textContent = `${n}/${rows.length}`; $('list').setAttribute('aria-label', `Checklist, ${n} of ${rows.length} done`);
+  if (!ul.children.length) ul.append(...rows.map(() => document.createElement('li')));
+  rows.forEach(([name, done], i) => { const li = ul.children[i]; li.textContent = name; li.classList.toggle('done', done); li.setAttribute('aria-label', name + (done ? ', done' : ', not yet')); });
 }
 let said = '', carded = '';
 function write() {
   const w = words(), el = $('whisper'); if (w !== said) { said = w; if (w) el.textContent = w; el.classList.toggle('on', !!w); }
   $('home').classList.toggle('off', S.mode !== 'home'); $('again').hidden = S.mode === 'home'; $('maker').hidden = S.mode !== 'home';
-  document.body.classList.toggle('hush', !!held);
+  document.body.classList.toggle('hush', !!held); writeList();
   const key = S.mode + (S.glass > .06); if (key === carded) return; carded = key;
   $('card').hidden = S.mode !== 'sip';
   if (S.mode === 'sip') { const t = taste(S); $('title').textContent = `Your chai, ${t.total}/100`; $('line').textContent = S.glass > .06 ? t.line : 'All gone. Stay with the rain a while.'; showTaste(); dressShare(); }
@@ -159,12 +204,9 @@ function drawTag() {
 function moveItem(k, dt) { // carry it, tilt it over the pan, set it back down
   const it = items[k], p = it.p, on = held === k, home = rest(it);
   let to = home, over = false, scale = it.hk;
-  if (on && (k !== 'mortar' || fx.auto || ptr?.moved || heldFor > .5)) {
+  if (on && (k !== 'mortar' || it.carry)) {
     scale = k === 'mortar' ? .85 : 1; fx.focus = k === 'mortar' ? 0 : fx.focus;
-    if (ptr?.moved && !fx.auto) {
-      const q = toWorld(ptr); over = Math.abs(q.x) < 185 && q.y < -70;
-      to = over ? { x: clamp(q.x, -80, 110) + (k === 'mortar' ? 60 : 20), y: clamp(q.y - 90, -430, -335) } : { x: q.x - it.ox, y: q.y - it.h * .75 };
-    } else if (heldFor > .2) { to = { x: k === 'mortar' ? 100 : k === 'sugar' ? 12 : k === 'milk' ? 22 : 44, y: k === 'mortar' ? -305 : -352 }; over = Math.hypot(p.x - to.x, p.y - to.y) < 60; }
+    if (heldFor > .2) { to = { x: k === 'mortar' ? 100 : k === 'sugar' ? 12 : k === 'milk' ? 22 : 44, y: k === 'mortar' ? -305 : -352 }; over = Math.hypot(p.x - to.x, p.y - to.y) < 60; }
     it.away = true;
   }
   const e = ease(on ? 7 : 5, dt); p.x = lerp(p.x, to.x, e); p.y = lerp(p.y, to.y, e); p.k = lerp(p.k, scale, e);
@@ -177,7 +219,7 @@ function moveItem(k, dt) { // carry it, tilt it over the pan, set it back down
 const landX = k => clamp(items[k].p.x - 34, -95, 95);
 
 function update(dt) {
-  heldFor += dt; idle = held ? 0 : idle + dt; fx.focus = Math.max(0, fx.focus - dt);
+  heldFor += dt; work(dt); idle = held || boils ? 0 : idle + dt; fx.focus = Math.max(0, fx.focus - dt);
   const kitchen = S.mode === 'kitchen', on = {}; for (const k in items) on[k] = moveItem(k, dt);
   const adding = held && held !== 'pan' && held !== 'stir' && held !== 'pour';
 
@@ -187,12 +229,12 @@ function update(dt) {
     pouring = true; fx.badge = 2.6; fx.badgeOf = k; const was = S[k]; S[k] = Math.min(CAP[k], S[k] + dt * .12, MAX / ML - S[k === 'water' ? 'milk' : 'water']); pourP = fillOf(S); S.temp = Math.max(0, S.temp - dt * .12);
     cue(k, was);
     if (k === 'milk') S.marble = Math.min(1, S.marble + dt * .5);
-    const x = landX(k); if (chance(9, dt)) ring(x, 70); if (chance(18, dt)) splash(x, 1, .6);
+    const x = landX(k); if (chance(9, dt)) { ring(x, 70); Sound.bubble(rnd(280, 620) + pourP * 520, rnd(.6, 1.2)); } if (chance(18, dt)) splash(x, 1, .6);
     Sound.lean('pour', x / 130);
   }
   fx.badge = Math.max(0, fx.badge - dt);
   // Tea leaves
-  if (on.tea && S.tea < 1) { const was = S.tea; S.tea = Math.min(1, S.tea + dt * .14); cue('tea', was); fx.badge = 2.6; fx.badgeOf = 'tea'; S.leaves = S.tea * 90 | 0; const x = items.tea.p.x - 30; if (chance(60, dt)) fall('leaf', x + rnd(-24, 24), items.tea.p.y + 26); }
+  if (on.tea && S.tea < 1) { const was = S.tea; S.tea = Math.min(1, S.tea + dt * .08); cue('tea', was); fx.badge = 2.6; fx.badgeOf = 'tea'; S.leaves = S.tea * 90 | 0; const x = items.tea.p.x - 30; if (chance(60, dt)) fall('leaf', x + rnd(-24, 24), items.tea.p.y + 26); }
   S.infuse += (S.tea - S.infuse) * ease(.08 + S.temp * .3, dt);
   // Sugar: one spoon each time you pick it up
   if (on.sugar && !items.sugar.done && S.sugar < 6) { items.sugar.done = true; S.sugar++; Sound.sugar(); const p = items.sugar.p; for (let i = 0; i < 24; i++) fall('grain', p.x + rnd(-10, 26), p.y + 8 - i * 7); }
@@ -206,12 +248,11 @@ function update(dt) {
   // Straining
   let straining = false; fx.serve = lerp(fx.serve, S.mode === 'serve' || S.mode === 'sip' ? 1 : 0, ease(4, dt));
   if (S.mode === 'serve') {
-    if (held === 'pour' && ptr) fx.high = clamp(ptr.h0 + (ptr.y0 - ptr.y) / 210);
-    const full1 = share(S); straining = held === 'pour' && pan.a < -.72 && S.glass < full1;
-    if (straining) { S.glass = Math.min(full1, S.glass + dt * .13); S.froth = clamp(S.froth + dt * .2 * (fx.high - .12)); Sound.lean('pour', 0); }
-    rested = held ? 0 : rested + dt;
+    const full1 = share(S); if (held) fx.high = lerp(fx.high, .3 + .7 * Math.sin(clamp(S.glass / full1) * Math.PI), ease(2, dt)); // a long stretch in the middle makes the froth
+    straining = held === 'pour' && pan.a < -.72 && S.glass < full1;
+    if (straining) { S.glass = Math.min(full1, S.glass + dt * .13); S.froth = clamp(S.froth + dt * .2 * (fx.high - .12)); Sound.lean('pour', 0); if (chance(10, dt)) Sound.bubble(rnd(420, 700) + S.glass * 950, rnd(.5, 1.1)); }
     S.poured = S.glass / full1;
-    if (S.glass >= full1 || (S.glass > .1 && rested > 8)) toSip(); else if (S.glass < .02 && rested > 7) S.mode = 'kitchen';
+    if (S.glass >= full1) toSip();
   }
   Sound.set('pour', pouring || straining ? .45 + (straining ? fx.high * .4 : 0) : 0, straining ? 900 + S.glass * 1500 + fx.high * 500 : 600 + pourP * 1200);
 
@@ -224,24 +265,23 @@ function update(dt) {
 
   // Lift the pan and the boil settles. A boil is one full climb and fall.
   const lifting = held === 'pan', full = fillOf(S);
-  fx.lift = lerp(fx.lift, lifting ? ptr?.moved ? clamp((ptr.y0 - ptr.y) / cam.s / 80, .5, 1.5) : 1 : 0, ease(4, dt));
-  if (lifting) { fx.up = 1; if (ptr?.moved && kitchen && full > .03) { const q = toWorld(ptr); if (inTray(q.x, q.y)) toServe(); } }
+  fx.lift = lerp(fx.lift, lifting ? 1 : 0, ease(4, dt));
+  if (lifting) fx.up = 1;
   else if (fx.up && fx.lift < .12) { fx.up = 0; if (kitchen) Sound.rest(); }
   S.temp = clamp(S.temp + (S.lit && full > .02 && !lifting ? dt / 9 : -dt / 30));
-  const climbs = kitchen && S.lit && !lifting && !adding && held !== 'stir' && S.temp > .92 && S.milk > .05 && S.tea > .05;
+  const climbs = kitchen && S.lit && boils > S.rises && !lifting && !adding && held !== 'stir' && S.temp > .92 && S.milk > .05 && S.tea > .05;
   if (climbs) { S.foam = Math.min(.95, S.foam + dt / 5.4); } else S.foam = Math.max(0, S.foam - dt / (adding || held === 'stir' ? 14 : 5.2));
   if (S.foam > .6) S.peaked = true; if (S.peaked && S.foam <= .06) { S.peaked = false; S.rises++; }
   S.brew = lerp(S.brew, S.rises, ease(.8, dt));
   const heat = S.lit && full > .02 ? clamp(S.temp * .55 + S.foam * .45) * (1 - clamp(fx.lift) * .6) : 0;
   Sound.set('simmer', heat * .5, 200 + heat * 160);
-  if (chance(heat * 34, dt)) { if (fx.bubbles.length < 40) { const a = rnd(0, TAU), r = rnd(0, 108); fx.bubbles.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, r: rnd(3, 5 + heat * 7), t: 0, l: rnd(.3, .8) }); } }
+  if (chance(heat * 34, dt)) { if (fx.bubbles.length < 40) { const a = rnd(0, TAU), r = rnd(0, 108); const big = rnd(3, 5 + heat * 7); fx.bubbles.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, r: big, t: 0, l: rnd(.3, .8) }); if (Math.random() < .4) Sound.bubble(1900 / (big + 1.5), rnd(.3, .9) * (.4 + heat)); } }
   fx.bubbles = fx.bubbles.filter(b => (b.t += dt) < b.l); fx.rings = fx.rings.filter(r => (r.t += dt * 1.1) < 1); fx.taps = fx.taps.filter(r => (r.t += dt * 1.6) < 1);
 
-  // Stirring follows the finger
+  // Stirring
   let speed = 0;
   if (held === 'stir') {
-    if (ptr && !fx.auto) { const q = toWorld(ptr); let d = Math.atan2((q.y - panSurface()) / .36, q.x) - fx.stirA; d = clamp(Math.atan2(Math.sin(d), Math.cos(d)), -7 * dt, 7 * dt); if (ptr.moved) { fx.stirA += d; speed = d / dt; } }
-    else { speed = 2.3; fx.stirA += speed * dt; }
+    speed = 2.3 * clamp(heldFor * 1.5); fx.stirA += speed * dt;
     if (full > .02) { S.turns += Math.abs(speed) * dt / TAU; S.marble = Math.max(0, S.marble - Math.abs(speed) * dt / 20); }
     fx.clinkA += Math.abs(speed) * dt; if (fx.clinkA > 4.6) { fx.clinkA = rnd(0, 1.6); Sound.clink(rnd(.4, 1)); }
   } else S.marble = Math.max(0, S.marble - dt * (S.rises ? .1 : .004));
@@ -253,8 +293,8 @@ function update(dt) {
   fx.falls = fx.falls.filter(f => {
     f.v += 950 * dt; f.y += f.v * dt; f.x += (f.vx || 0) * dt; if (f.v < 0 || f.y < panSurface()) return true;
     if (f.kind === 'leaf') { if (chance(12, dt)) ring(f.x, 22); }
-    else if (f.kind === 'grain') { if (Math.random() < .3) ring(f.x, 24); }
-    else if (f.kind === 'bit') { if (full > .02) { ring(f.x, 34); splash(f.x, 1, .7); } }
+    else if (f.kind === 'grain') { if (Math.random() < .5) Sound.grit(rnd(.4, 1)); if (Math.random() < .3) ring(f.x, 24); }
+    else if (f.kind === 'bit') { if (full > .02) { if (Math.random() < .4) Sound.bubble(rnd(350, 800), rnd(.6, 1.2)); ring(f.x, 34); splash(f.x, 1, .7); } else if (Math.random() < .3) Sound.grit(1); }
     else { if (!S.spices.includes(f.kind)) S.spices.push(f.kind); if (S.floats.length < 16) S.floats.push(f.kind); if (full > .02) { Sound.plop(f.kind === 'cinnamon' ? 1.3 : f.kind === 'tulsi' ? .7 : 1); ring(f.x, 110); ring(f.x, 60); splash(f.x, 8); } else Sound.touch('pan', 0, .6); }
     return false;
   });
@@ -273,7 +313,7 @@ function update(dt) {
   const e = ease(3.6, dt), sv = S.mode === 'serve';
   pan.lx = lerp(pan.lx, sv ? GX + 34 : -RX, e); pan.ly = lerp(pan.ly, sv ? -212 - fx.high * 210 : STOVE_Y + RIM - fx.lift * 74, ease(sv ? 3.6 : 7, dt));
   pan.a = lerp(pan.a, sv ? (held === 'pour' ? -.86 - S.poured * .35 : -.16) : 0, e);
-  fx.hush = lerp(fx.hush, held && !ptr?.moved ? 1 : 0, ease(held ? .7 : 1.6, dt));
+  fx.hush = lerp(fx.hush, held ? 1 : 0, ease(held ? .7 : 1.6, dt));
   naming(dt); write();
 }
 function fall(kind, x, y) { fx.falls.push({ kind, x, y, v: 40, r: rnd(-2, 2) }); }
@@ -318,7 +358,6 @@ function render(dt) {
     else { c.save(); c.translate(f.x, f.y); c.rotate(f.r + T * 3); flat[f.kind](); c.restore(); }
   }
   for (const k of order.filter(k => items[k].p.up > .05)) drawItem(k);
-  if (WELLS.includes(held)) { const i = WELLS.indexOf(held), q = ptr?.moved ? toWorld(ptr) : { x: place.dabba[0] + wellAt(i)[0], y: place.dabba[1] + wellAt(i)[1] }; c.save(); c.translate(q.x, q.y - 34); c.scale(1.25, 1.25); flat[held](); c.restore(); }
 
   if (fx.badge > 0 && S.mode === 'kitchen') drawTag();
   if (fx.name && S.mode === 'kitchen') drawName(fx.name.text, fx.name.x, fx.name.y, .9 / cam.s, clamp(fx.name.t * 2), cam.x - W / 2 / s, cam.x + W / 2 / s, cam.y - (H - cam.pad) / s);
@@ -344,46 +383,30 @@ function size() {
 const toWorld = p => ({ x: (p.x - W / 2) / cam.s + cam.x, y: (p.y - H + cam.pad) / cam.s + cam.y });
 const closeMix = () => { $('mixer').hidden = true; $('mix').setAttribute('aria-expanded', 'false'); };
 cv.addEventListener('pointerdown', e => {
-  if (e.button || (ptr && ptr.id !== e.pointerId)) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {} closeMix();
-  if (held) { ptr = null; letGo(); return; } // second tap, in tap mode
-  ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, h0: fx.high, moved: false };
-  const q = toWorld(ptr); grab(hit(q.x, q.y), q.x, q.y); if (!held) ptr = null;
+  if (e.button || !e.isPrimary) return; e.preventDefault(); closeMix(); showList(false);
+  const q = toWorld({ x: e.clientX, y: e.clientY }); grab(hit(q.x, q.y), q.x, q.y);
 });
-cv.addEventListener('pointermove', e => { if (!ptr || ptr.id !== e.pointerId) return; ptr.x = e.clientX; ptr.y = e.clientY; if (Math.hypot(ptr.x - ptr.x0, ptr.y - ptr.y0) > (held === 'stir' ? 3 : 12)) ptr.moved = true; });
-function up(cancel) {
-  Sound.start(); if (!ptr) return;
-  if (tapMode && held && !ptr.moved && held !== 'mortar' && !WELLS.includes(held)) { fx.auto = true; ptr = null; return; }
-  letGo(cancel); ptr = null;
-}
-cv.addEventListener('pointerup', e => { if (!ptr || e.pointerId === ptr.id) up(); });
-cv.addEventListener('pointercancel', e => { if (ptr && e.pointerId === ptr.id) up(true); });
+cv.addEventListener('pointerup', () => Sound.start()); // phones only allow sound once the finger lifts
 cv.addEventListener('contextmenu', e => e.preventDefault());
 
-// Keyboard and screen readers: hold Space on a thing to use it.
+// The same things as real buttons, for keyboards and screen readers.
 function keys() {
-  const list = S.mode === 'home' ? [['', 'Begin']] : S.mode === 'serve' ? [['pour', 'Hold to pour the chai']] : S.mode === 'sip' ? [['glass', S.glass > .06 ? 'Take a sip' : 'Make another cup'], ['biscuit', 'Dunk a biscuit']]
-    : [['water', 'Hold to pour water'], ['knob', 'Turn the stove knob'], ['pound', 'Pound the mortar'], ['mortar', 'Hold to tip the mortar into the pan'], ...WELLS.map(k => [k, 'Add ' + SPICES[k].toLowerCase()]), ['tea', 'Hold to shake in tea'], ['milk', 'Hold to pour milk'], ['sugar', 'Hold to add a spoon of sugar'], ['stir', 'Hold to stir'], ['pan', 'Hold to lift the pan'], ['tray', 'Strain it into the glass']];
+  const list = S.mode === 'home' ? [['', 'Begin']] : S.mode === 'serve' ? [] : S.mode === 'sip' ? [['glass', S.glass > .06 ? 'Take a sip' : 'Make another cup'], ['biscuit', 'Dunk a biscuit']]
+    : [['water', 'Pour the water'], ['knob', 'Turn the stove knob'], ['mortar', 'Crush the ginger and add it'], ...WELLS.map(k => [k, 'Add ' + SPICES[k].toLowerCase()]), ['tea', 'Add the tea'], ['milk', 'Pour the milk'], ['sugar', 'Add a spoon of sugar'], ['pan', 'Stir and boil, then pour'], ['tray', 'Strain it into the glass']];
   const focus = $('keys').contains(document.activeElement);
-  $('keys').replaceChildren(...list.map(([k, label]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-    const down = () => { ptr = null; if (k === 'pound') { Sound.start(); idle = 0; pound(); } else { grab(k, 0, -190, true); heldFor = k === 'mortar' ? 1 : 0; } };
-    b.onkeydown = e => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (!e.repeat) down(); };
-    b.onkeyup = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); letGo(); } };
-    b.onblur = () => letGo(true); b.onclick = () => { down(); if (held) setTimeout(() => letGo(), 2500); }; return b; // assistive tech sends a bare click
-  }));
-  if (focus) $('keys').firstChild.focus();
+  $('keys').replaceChildren(...list.map(([k, label]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => grab(k, 0, -190); return b; }));
+  if (focus) $('keys').firstChild?.focus();
 }
-addEventListener('keydown', e => { if (e.key === 'Escape') closeMix(); if (S.mode === 'serve' && /^Arrow(Up|Down)$/.test(e.key)) { fx.high = clamp(fx.high + (e.key === 'ArrowUp' ? .08 : -.08)); e.preventDefault(); } });
-const drop = () => { letGo(true); ptr = null; };
-addEventListener('blur', drop); document.addEventListener('visibilitychange', () => { if (document.hidden) { drop(); for (const n of ['pour', 'stir', 'shake', 'tip']) Sound.set(n, 0); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { closeMix(); showList(false); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) for (const n of ['pour', 'stir', 'shake', 'tip']) Sound.set(n, 0); });
 $('again').onclick = () => { Sound.start(); begin(); };
-$('mix').onclick = () => { Sound.start(); const m = $('mixer'); m.hidden = !m.hidden; $('mix').setAttribute('aria-expanded', String(!m.hidden)); };
+$('list').onclick = () => { Sound.start(); closeMix(); showList($('todo').hidden); };
+$('mix').onclick = () => { Sound.start(); showList(false); const m = $('mixer'); m.hidden = !m.hidden; $('mix').setAttribute('aria-expanded', String(!m.hidden)); };
 
 const KEY = 'chai-asmr-sound';
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...Sound.vol, tapMode })); } catch {} };
-try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in Sound.vol) if (typeof v[k] === 'number') Sound.vol[k] = v[k]; tapMode = !!v.tapMode; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Sound.vol)); } catch {} };
+try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in Sound.vol) if (typeof v[k] === 'number') Sound.vol[k] = v[k]; } catch {}
 for (const k in Sound.vol) { const i = $('v-' + k); i.value = Sound.vol[k] * 100; i.oninput = () => { Sound.start(); Sound.volume(k, i.value / 100); save(); }; }
-$('tapmode').checked = tapMode; $('tapmode').onchange = e => { tapMode = e.target.checked; drop(); save(); };
 
 addEventListener('resize', size);
 const hot = window.claude?.hot; hot?.snapshot?.(() => S);

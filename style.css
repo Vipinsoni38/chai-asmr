@@ -22,7 +22,7 @@ h1,h2{font:400 34px/1.1 "Yatra One",Mukta,serif;margin:0}
 #card{position:fixed;inset:auto 0 0;background:var(--rose);border-top:6px solid #54102a;text-align:center;pointer-events:none;
   padding:14px max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 #line{margin:4px 0 10px}
-@media(max-width:350px){#share{gap:8px!important}#title{font-size:27px}#whisper{font-size:15px;padding:8px 14px}}
+@media(max-width:350px){#title{font-size:27px}#whisper{font-size:15px;padding:8px 14px}}
 /* The same things for keyboard and screen reader users; unseen until focused. */
 #keys button{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);opacity:0;pointer-events:none;background:var(--cream);color:var(--ink);padding:14px 24px;border-radius:26px;white-space:nowrap}
 #keys button:focus-visible{opacity:1}
@@ -32,28 +32,30 @@ button{font:700 17px/1.2 Mukta,system-ui,sans-serif;color:inherit;border:0;curso
 nav{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex;gap:8px;z-index:2}
 nav button{width:46px;height:46px;border-radius:50%;background:var(--rose);display:grid;place-items:center}
 nav svg{width:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#mixer{position:fixed;z-index:2;top:calc(max(12px,env(safe-area-inset-top)) + 56px);right:max(12px,env(safe-area-inset-right));
+#list{font-size:16px;font-variant-numeric:tabular-nums}
+#mixer,#todo{position:fixed;z-index:2;top:calc(max(12px,env(safe-area-inset-top)) + 56px);right:max(12px,env(safe-area-inset-right));
   width:min(290px,calc(100vw - 24px));background:var(--rose);padding:10px 18px;border-radius:18px;box-shadow:0 10px 30px #0006}
+#todo{width:auto;pointer-events:none}
+#todo ul{list-style:none;margin:0;padding:0}
+#todo li{display:flex;align-items:center;gap:11px;padding:5px 0;opacity:.75;transition:opacity .8s}
+#todo li::before{content:"";width:20px;height:20px;border-radius:50%;border:2px solid var(--cream);transition:background .8s}
+#todo li.done{opacity:1}#todo li.done::before{background:var(--gold);border-color:var(--gold)}
 #mixer label{display:grid;grid-template-columns:74px 1fr;align-items:center;min-height:46px}
-#mixer .check{grid-template-columns:30px 1fr;font-size:16px;line-height:1.25}
 #mixer input{accent-color:var(--gold);width:100%;height:30px;margin:0}
-#mixer .check input{width:20px;height:20px}
 
 #taste{list-style:none;margin:0 auto;padding:0;width:min(100%,460px);text-align:left;font-size:16px;line-height:1.25}
 #taste li{display:grid;grid-template-columns:92px 1fr 48px;gap:8px;padding:5px 0;border-top:1px solid #a23c63}
 #taste span:first-child,#taste span:last-child{font-weight:700}#taste span:last-child{text-align:right}
 #taste i{display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:7px;vertical-align:-4px;border:2px solid var(--cream)}
 
-#share{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;font-weight:700}
-#share span{margin-right:4px;white-space:nowrap}
-#share [data-net=facebook] svg{width:29px}
-#share a{width:46px;height:46px;border-radius:50%;background:var(--cream);color:var(--ink);display:grid;place-items:center;padding:0;touch-action:manipulation}
-#share svg{width:21px;fill:currentColor}#share .outline{width:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+#share{margin-top:10px}
+#share a{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 24px;border-radius:23px;background:var(--cream);color:var(--ink);font-weight:700;text-decoration:none;pointer-events:auto}
+#share svg{width:18px;fill:currentColor}
 
 /* While you touch something, everything else goes quiet. */
-nav{transition:opacity .9s}.hush nav{opacity:.15}
+nav{transition:opacity .9s}.hush nav{opacity:.45}
 
-@media(max-width:600px){nav{flex-direction:column-reverse}}
+@media(max-width:600px){nav{flex-direction:column-reverse}#todo{right:calc(max(12px,env(safe-area-inset-right)) + 54px)}}
 @media(max-height:480px) and (min-width:600px){#home{padding:14px 20px 40px;font-size:16px}#home h1{font-size:38px}#card{padding-block:8px}h2{font-size:26px}#line{margin:2px 0 6px}
   #taste{width:min(100%,680px);display:grid;grid-template-columns:1fr 1fr;column-gap:28px;font-size:15px;margin-bottom:0}#taste li{padding:3px 0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
