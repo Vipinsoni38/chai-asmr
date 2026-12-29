@@ -2,7 +2,7 @@
 // sound once: a loop for each continuous sound, and one long strip with all the short ones.
 // While you play, only those recordings are played back, which is very little work for a phone.
 const Sound = (() => {
-  const vol = { rain: .45, kitchen: 1, music: .15 };
+  const vol = { rain: .27, kitchen: .35, music: .15 };
   const R = (a, b) => a + Math.random() * (b - a), clamp1 = v => Math.max(-1, Math.min(1, v));
   const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
 
