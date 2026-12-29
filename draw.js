@@ -37,7 +37,7 @@ function archPath(x, w, base, spring, rise) {
   }
   c.lineTo(x + w, base); c.closePath();
 }
-const drops = Array.from({ length: 90 }, (_, i) => ({ x: hash(i) * 640 - 320, y: hash(i + 300), z: .4 + hash(i + 600) * .6 }));
+const drops = Array.from({ length: 150 }, (_, i) => ({ x: hash(i) * 640 - 320, y: hash(i + 300), z: .4 + hash(i + 600) * .6 }));
 const beads = Array.from({ length: 26 }, (_, i) => ({ x: hash(i + 50) * 460 - 230, y: hash(i + 90), v: hash(i + 130), r: 2 + hash(i + 170) * 3 }));
 
 function hill(base, amp, seed, fill) {
@@ -68,7 +68,7 @@ function drawWindow() {
   c.lineCap = 'round';
   for (const d of drops) {
     const y = calm ? d.y : (d.y + T * (1.1 + d.z * .7)) % 1, yy = -800 + y * 500, xx = d.x + y * 30;
-    line(`rgba(232,248,244,${.18 + d.z * .3})`, d.z * 1.7, () => { c.moveTo(xx, yy); c.lineTo(xx + 2.4, yy + 26 * d.z); });
+    line(`rgba(232,248,244,${.24 + d.z * .36})`, d.z * 2.1, () => { c.moveTo(xx, yy); c.lineTo(xx + 2.4, yy + 26 * d.z); });
   }
   for (const b of beads) { // drops creeping down the glass
     const y = calm ? b.y : (b.y + T * .012 * (1 + b.v * 3)) % 1, yy = -760 + y * 430;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Chai ASMR</title>
-<meta name="claude:search" content="A relaxing ASMR chai making game with no buttons and no set order. Touch things on an illustrated Indian kitchen counter: pour water and milk, pound ginger and cardamom and tip it into the pan, pinch spices, stir, lift the pan as it boils, strain and sip while rain falls outside. The finished cup gets a gentle score out of 100 for ingredients, three boils, colour and fragrance, and can be shared as a picture. Made for phones.">
+<meta name="claude:search" content="A relaxing ASMR chai making game with no buttons and no set order. Touch things on an illustrated Indian kitchen counter: pour water and milk, pound ginger and cardamom and tip it into the pan, pinch spices, stir, lift the pan as it boils, strain and sip while rain falls outside. The finished cup gets a gentle score out of 100 for ingredients, three boils, colour and fragrance, and can be shared. Made for phones.">
 <meta name="description" content="A slow, relaxing chai making game by a rainy window. Best with headphones.">
 <meta property="og:title" content="Chai ASMR">
 <meta property="og:description" content="A slow, relaxing chai making game by a rainy window. Best with headphones.">
@@ -14,7 +14,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#7a1c3d">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Yatra+One&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <canvas id="scene" role="img" aria-label="A kitchen counter by a rainy window, with a brass pan on a small gas stove"></canvas>
@@ -33,26 +33,21 @@
 
 <main>
   <div id="home"><h1>Chai ASMR</h1><p>Touch anywhere to begin.<br>Best with headphones.</p></div>
+  <a id="maker" href="https://x.com/vipinsoni38" target="_blank" rel="noopener" aria-label="Made by vipinsoni38, on X"><svg viewBox="0 0 24 24"><path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23zm-1.16 17.52h1.83L7.08 4.13H5.12z"/></svg> Made by @vipinsoni38</a>
   <p id="whisper" role="status"></p>
   <section id="card" aria-live="polite" hidden><h2 id="title"></h2><p id="line"></p><ul id="taste"></ul>
     <div id="share" role="group" aria-label="Share your cup"><span>Share your cup</span>
-      <button type="button" data-net="x" aria-label="Share on X, formerly Twitter"><svg viewBox="0 0 24 24"><path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23zm-1.16 17.52h1.83L7.08 4.13H5.12z"/></svg></button>
-      <button type="button" data-net="facebook" aria-label="Share on Facebook"><svg viewBox="0 0 24 24"><path d="M14 22v-8h2.7l.5-3.3H14V8.6c0-1 .4-1.7 1.8-1.7h1.6V4a18 18 0 0 0-2.5-.2c-2.6 0-4.2 1.6-4.2 4.3v2.6H7.8V14h2.9v8z"/></svg></button>
-      <button type="button" data-net="instagram" aria-label="Share on Instagram"><svg viewBox="0 0 24 24" class="outline"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><path d="M17.2 6.8v.01"/></svg></button>
+      <a href="https://vipinsoni38.github.io/chai-asmr/" target="_blank" rel="noopener" data-net="x" aria-label="Share on X, formerly Twitter"><svg viewBox="0 0 24 24"><path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23zm-1.16 17.52h1.83L7.08 4.13H5.12z"/></svg></a>
+      <a href="https://vipinsoni38.github.io/chai-asmr/" target="_blank" rel="noopener" data-net="facebook" aria-label="Share on Facebook"><svg viewBox="0 0 24 24"><path d="M14 22v-8h2.7l.5-3.3H14V8.6c0-1 .4-1.7 1.8-1.7h1.6V4a18 18 0 0 0-2.5-.2c-2.6 0-4.2 1.6-4.2 4.3v2.6H7.8V14h2.9v8z"/></svg></a>
+      <a href="https://vipinsoni38.github.io/chai-asmr/" target="_blank" rel="noopener" data-net="instagram" aria-label="Share on Instagram"><svg viewBox="0 0 24 24" class="outline"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><path d="M17.2 6.8v.01"/></svg></a>
     </div></section>
   <div id="keys" role="group" aria-label="Things on the counter"></div>
 </main>
 
-<dialog id="post" aria-label="Your picture to post">
-  <img id="postpic" alt="Your finished chai with its score">
-  <div><p id="posthelp" role="status"></p><p id="postwords"></p>
-    <a id="postgo" target="_blank" rel="noopener">Open X</a><button id="postcopy" type="button">Copy words</button><a id="postsave" download="my-chai.png">Save picture</a><button id="postclose" type="button">Close</button></div>
-</dialog>
-
-<script src="audio.js?v=2"></script>
-<script src="draw.js?v=2"></script>
-<script src="score.js?v=2"></script>
-<script src="share.js?v=2"></script>
-<script src="game.js?v=2"></script>
+<script src="audio.js?v=3"></script>
+<script src="draw.js?v=3"></script>
+<script src="score.js?v=3"></script>
+<script src="share.js?v=3"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>

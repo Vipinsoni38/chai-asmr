@@ -31,6 +31,7 @@ function layout() {
 }
 const rest = it => ({ x: it.hx - it.ox * it.hk, y: it.hy - it.h * it.hk });
 function view() {
+  if (S.mode === 'home' && !wide) { const s = W / 600; return { x: 0, w: 600, h: 1, y: -795 + (H - $('home').offsetHeight) / s }; } // the whole rainy window, just under the title
   if (S.mode === 'sip') return { x: GX + 40, w: 400, h: 480, y: 100, pad: $('card').offsetHeight };
   if (S.mode === 'serve') return { x: GX + 40, w: 420, h: 720, y: 130 };
   if (fx.focus > 0) { const m = items.mortar; return { x: m.hx, w: 300, h: 420, y: m.hy + 130 }; }
@@ -98,7 +99,7 @@ function pound(side = 0) { if (S.bits > .1) nameIt(GINGER, items.mortar.hx - 100
 function turnKnob() { if (S.lit) { S.lit = false; Sound.tick(); } else if (!fx.igniting) fx.igniting = .001; }
 function toServe() { held = null; S.glass = 0; S.mode = 'serve'; fx.high = .35; rested = 0; }
 function toSip() { held = null; S.mode = 'sip'; idle = 0; Sound.glass(); }
-function begin() { S = fresh(); photo = null; noteTill = 0; held = null; Object.assign(fx, { bubbles: [], rings: [], falls: [], igniting: 0, sip: 0, dunk: 0, focus: 0, lift: 0, badge: 0, name: null }); idle = 2; }
+function begin() { S = fresh(); noteTill = 0; held = null; Object.assign(fx, { bubbles: [], rings: [], falls: [], igniting: 0, sip: 0, dunk: 0, focus: 0, lift: 0, badge: 0, name: null }); idle = 2; }
 function sip() { if (busy > T) return; busy = T + 1.7; fx.sip = 1.7; Sound.sip(); }
 function dunk() { if (busy > T || S.biscuits < 1 || S.glass < .06) return; busy = T + 2.9; fx.dunk = 2.9; S.biscuits--; Sound.touch('counter'); }
 
@@ -130,11 +131,11 @@ function words() {
 let said = '', carded = '';
 function write() {
   const w = words(), el = $('whisper'); if (w !== said) { said = w; if (w) el.textContent = w; el.classList.toggle('on', !!w); }
-  $('home').classList.toggle('off', S.mode !== 'home'); $('again').hidden = S.mode === 'home';
+  $('home').classList.toggle('off', S.mode !== 'home'); $('again').hidden = S.mode === 'home'; $('maker').hidden = S.mode !== 'home';
   document.body.classList.toggle('hush', !!held);
   const key = S.mode + (S.glass > .06); if (key === carded) return; carded = key;
   $('card').hidden = S.mode !== 'sip';
-  if (S.mode === 'sip') { const t = taste(S); $('title').textContent = `Your chai, ${t.total}/100`; $('line').textContent = S.glass > .06 ? t.line : 'All gone. Stay with the rain a while.'; showTaste(); if (!photo) takePhoto(); }
+  if (S.mode === 'sip') { const t = taste(S); $('title').textContent = `Your chai, ${t.total}/100`; $('line').textContent = S.glass > .06 ? t.line : 'All gone. Stay with the rain a while.'; showTaste(); dressShare(); }
   keys();
 }
 
